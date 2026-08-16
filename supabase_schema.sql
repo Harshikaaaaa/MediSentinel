@@ -83,3 +83,18 @@ CREATE POLICY "Public read access for reports" ON symptom_reports FOR SELECT USI
 -- Allow public read for alerts and predictions for demo purposes
 CREATE POLICY "Public read access for alerts" ON alerts FOR SELECT USING (true);
 CREATE POLICY "Public read access for ml_predictions" ON ml_predictions FOR SELECT USING (true);
+
+-- ==========================================
+-- SEED DATA
+-- ==========================================
+
+-- Insert Demo Villages
+INSERT INTO villages (id, name, district, state, latitude, longitude, population)
+VALUES 
+    (1, 'Palampur', 'Kangra', 'Himachal Pradesh', 32.1109, 76.5363, 1000),
+    (2, 'Bhakra', 'Bilaspur', 'Himachal Pradesh', 31.3963, 76.4357, 1200),
+    (3, 'Nako', 'Kinnaur', 'Himachal Pradesh', 31.8814, 78.6276, 800)
+ON CONFLICT (id) DO NOTHING;
+
+-- Adjust the primary key sequence so it doesn't conflict with manual inserts
+SELECT setval('villages_id_seq', (SELECT MAX(id) FROM villages));
