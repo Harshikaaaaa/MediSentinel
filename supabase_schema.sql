@@ -94,7 +94,13 @@ EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 DO $$ BEGIN
   CREATE POLICY "Public read access for ml_predictions" ON ml_predictions FOR SELECT USING (true);
-EXCEPTION WHEN duplicate_object THEN null; END $$;
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+    CREATE POLICY "Public insert access for villages" ON villages FOR INSERT WITH CHECK (true);
+EXCEPTION WHEN duplicate_object THEN null;
+END $$;
 
 -- ==========================================
 -- SEED DATA

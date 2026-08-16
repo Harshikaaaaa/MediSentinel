@@ -21,8 +21,15 @@ else:
     supabase = None
 
 
+class VillageInfo(BaseModel):
+    name: str
+    state: str
+    latitude: float
+    longitude: float
+
 class SymptomReport(BaseModel):
-    village_id: int
+    village_id: Optional[int] = None
+    village_info: Optional[VillageInfo] = None
     age_group: str
     gender: str
     symptom: str
@@ -41,8 +48,30 @@ def report_symptom(report: SymptomReport):
         raise HTTPException(status_code=500, detail="Database not configured")
     
     try:
+        vid = report.village_id
+        # If a dynamic village is provided, upsert it first
+        if report.village_info and not vid:
+            # Try to find existing first
+            existing = supabase.table("villages").select("id").eq("name", report.village_info.name).eq("state", report.village_info.state).execute()
+            if existing.data:
+                vid = existing.data[0]["id"]
+            else:
+                # Insert new village (using mock district as state for simplicity if district isn't provided)
+                new_v = supabase.table("villages").insert({
+                    "name": report.village_info.name,
+                    "district": report.village_info.state, 
+                    "state": report.village_info.state,
+                    "latitude": report.village_info.latitude,
+                    "longitude": report.village_info.longitude,
+                    "population": 1000 # default mock population
+                }).execute()
+                vid = new_v.data[0]["id"]
+                
+        if not vid:
+             raise HTTPException(status_code=400, detail="village_id or village_info required")
+             
         data = supabase.table("symptom_reports").insert({
-            "village_id": report.village_id,
+            "village_id": vid,
             "age_group": report.age_group,
             "gender": report.gender,
             "symptom": report.symptom,
@@ -52,7 +81,7 @@ def report_symptom(report: SymptomReport):
         
         # Trigger rule engine check for the village here
         from rule_engine import check_for_outbreak
-        rule_result = check_for_outbreak(supabase, report.village_id, report.symptom)
+        rule_result = check_for_outbreak(supabase, vid, report.symptom)
         
         return {"status": "success", "data": data.data, "rule_engine": rule_result}
     except Exception as e:
