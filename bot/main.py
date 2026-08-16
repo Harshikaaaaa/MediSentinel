@@ -87,6 +87,9 @@ def build_inline_keyboard(options, columns=2):
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    # Clear previous report data
+    context.user_data.clear()
+    
     langs = ["English", "हिन्दी", "தமிழ்", "తెలుగు"]
     reply_markup = build_inline_keyboard(langs, columns=2)
     await update.message.reply_text(
