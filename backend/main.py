@@ -194,3 +194,5 @@ def create_user(req: CreateUserRequest):
         return {"status": "success", "user_id": user_id}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+# Updated by Harshika

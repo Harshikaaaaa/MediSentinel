@@ -38,3 +38,5 @@ def check_for_outbreak(supabase: Client, village_id: int, symptom: str) -> Dict:
     except Exception as e:
         print(f"Error checking outbreak rules: {e}")
         return {"status": "error", "error": str(e)}
+
+# Updated by Harshika

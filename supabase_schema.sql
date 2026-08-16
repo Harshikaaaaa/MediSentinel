@@ -137,3 +137,5 @@ ON CONFLICT (id) DO NOTHING;
 
 -- Adjust the primary key sequence so it doesn't conflict with manual inserts
 SELECT setval('villages_id_seq', (SELECT MAX(id) FROM villages));
+
+# Updated by Harshika

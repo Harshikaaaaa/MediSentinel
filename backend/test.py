@@ -16,3 +16,5 @@ payload = {
 response = client.post('/api/symptoms', json=payload)
 print(response.status_code)
 print(response.json())
+
+# Updated by Harshika

@@ -97,3 +97,5 @@ export default function Layout({ session, role }) {
     </div>
   );
 }
+
+// Updated by Harshika

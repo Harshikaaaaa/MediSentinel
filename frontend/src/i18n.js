@@ -69,3 +69,5 @@ i18n
   });
 
 export default i18n;
+
+// Updated by Harshika

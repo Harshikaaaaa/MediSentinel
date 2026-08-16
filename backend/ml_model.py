@@ -64,3 +64,5 @@ def predict_outbreak(village_population: int, cases_last_7_days: int, nearby_ale
         "probability": float(probability),
         "explanation": explanation
     }
+
+# Updated by Harshika
