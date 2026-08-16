@@ -32,12 +32,31 @@ def predict_outbreak(village_population: int, cases_last_7_days: int, nearby_ale
     X_test = np.array([[village_population, cases_last_7_days, nearby_alerts]])
     probability = model.predict_proba(X_test)[0][1]
     
-    # TODO: Add SHAP explainability here in Phase 2
+    # Add SHAP explainability
+    import shap
+    explainer = shap.Explainer(model, np.array([[1500, 5, 0]])) # Background dataset mock
+    shap_values = explainer(X_test)
+    
+    # Generate plain-text explanation
+    base_val = shap_values.base_values[0]
+    cases_impact = shap_values.values[0][1]
+    alerts_impact = shap_values.values[0][2]
+    
+    reason = []
+    if cases_impact > 0.1:
+        reason.append(f"High number of cases recently (+{cases_impact:.2f} impact)")
+    if alerts_impact > 0.1:
+        reason.append(f"Nearby village alerts (+{alerts_impact:.2f} impact)")
+        
+    if not reason:
+        reason.append("Normal baseline risk.")
+        
     explanation = {
-        "base_value": 0.5,
+        "base_value": float(base_val),
+        "text_explanation": " | ".join(reason),
         "features": {
-            "cases_last_7_days": 0.2 if cases_last_7_days > 5 else 0.0,
-            "nearby_alerts": 0.1 if nearby_alerts > 0 else 0.0
+            "cases_last_7_days": float(cases_impact),
+            "nearby_alerts": float(alerts_impact)
         }
     }
     
