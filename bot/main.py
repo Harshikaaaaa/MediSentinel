@@ -1,11 +1,14 @@
 import os
 import asyncio
 import httpx
+import logging
 from telegram import Update, ReplyKeyboardMarkup, ReplyKeyboardRemove
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, ConversationHandler
 from dotenv import load_dotenv
 
 load_dotenv()
+
+logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 BACKEND_URL = os.getenv("BACKEND_URL", "http://127.0.0.1:8000")
@@ -17,7 +20,7 @@ LANGUAGE, VILLAGE, AGE_GROUP, GENDER, SYMPTOM = range(5)
 LANGUAGES = {
     "English": {
         "welcome": "Welcome to MediSentinel. Please select your village:",
-        "villages": {"Palampur": 1, "Bhakra": 2, "Nako": 3},
+        "villages": {"Palampur": 1, "Bhakra": 2, "Nako": 3, "Dharamshala": 4, "Manali": 5, "Shimla": 6},
         "ask_age": "Please select the patient's age group:",
         "age_groups": ["0-5", "6-14", "15-59", "60+"],
         "ask_gender": "Please select the patient's gender:",
@@ -29,7 +32,7 @@ LANGUAGES = {
     },
     "हिन्दी": {
         "welcome": "मेडीसेंटिनल में आपका स्वागत है। कृपया अपना गाँव चुनें:",
-        "villages": {"पालमपुर": 1, "भाखड़ा": 2, "नाको": 3},
+        "villages": {"पालमपुर": 1, "भाखड़ा": 2, "नाको": 3, "धर्मशाला": 4, "मनाली": 5, "शिमला": 6},
         "ask_age": "कृपया मरीज का आयु वर्ग चुनें:",
         "age_groups": ["0-5", "6-14", "15-59", "60+"],
         "ask_gender": "कृपया मरीज का लिंग चुनें:",
@@ -38,15 +41,38 @@ LANGUAGES = {
         "symptoms": ["Fever", "Cough", "Diarrhea", "Rash"],
         "success": "रिपोर्ट सफलतापूर्वक जमा की गई! धन्यवाद।",
         "error": "क्षमा करें, रिपोर्ट जमा करने में त्रुटि हुई।"
+    },
+    "தமிழ்": {
+        "welcome": "மெடிசென்டினலுக்கு வரவேற்கிறோம். உங்கள் கிராமத்தைத் தேர்ந்தெடுக்கவும்:",
+        "villages": {"பாலம்பூர்": 1, "பக்ரா": 2, "நாகோ": 3, "தர்மசாலா": 4, "மணாலி": 5, "சிம்லா": 6},
+        "ask_age": "நோயாளியின் வயதுக் குழுவைத் தேர்ந்தெடுக்கவும்:",
+        "age_groups": ["0-5", "6-14", "15-59", "60+"],
+        "ask_gender": "நோயாளியின் பாலினத்தைத் தேர்ந்தெடுக்கவும்:",
+        "genders": ["Male", "Female", "Other"],
+        "ask_symptom": "முதன்மையான அறிகுறியைத் தேர்ந்தெடுக்கவும்:",
+        "symptoms": ["Fever", "Cough", "Diarrhea", "Rash"],
+        "success": "அறிக்கை வெற்றிகரமாக சமர்ப்பிக்கப்பட்டது! நன்றி.",
+        "error": "மன்னிக்கவும், அறிக்கையைச் சமர்ப்பிப்பதில் பிழை ஏற்பட்டது."
+    },
+    "తెలుగు": {
+        "welcome": "మెడిసెంటినెల్ కు స్వాగతం. దయచేసి మీ గ్రామాన్ని ఎంచుకోండి:",
+        "villages": {"పాలంపూర్": 1, "భక్రా": 2, "నాకో": 3, "ధర్మశాల": 4, "మనాలి": 5, "సిమ్లా": 6},
+        "ask_age": "రోగి వయస్సు సమూహాన్ని ఎంచుకోండి:",
+        "age_groups": ["0-5", "6-14", "15-59", "60+"],
+        "ask_gender": "రోగి లింగాన్ని ఎంచుకోండి:",
+        "genders": ["Male", "Female", "Other"],
+        "ask_symptom": "దయచేసి ప్రాథమిక లక్షణాన్ని ఎంచుకోండి:",
+        "symptoms": ["Fever", "Cough", "Diarrhea", "Rash"],
+        "success": "నివేదిక విజయవంతంగా సమర్పించబడింది! ధన్యవాదాలు.",
+        "error": "క్షమించండి, నివేదికను సమర్పించడంలో లోపం ఏర్పడింది."
     }
-    # Note: Tamil and Telugu omitted here for brevity, but same structure
 }
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    keyboard = [["English", "हिन्दी"]]
+    keyboard = [["English", "हिन्दी"], ["தமிழ்", "తెలుగు"]]
     reply_markup = ReplyKeyboardMarkup(keyboard, one_time_keyboard=True, resize_keyboard=True)
     await update.message.reply_text(
-        'Please select your language / कृपया अपनी भाषा चुनें:', 
+        'Please select your language / कृपया अपनी भाषा चुनें / உங்கள் மொழியைத் தேர்ந்தெடுக்கவும் / దయచేసి మీ భాషను ఎంచుకోండి:', 
         reply_markup=reply_markup
     )
     return LANGUAGE

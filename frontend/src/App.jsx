@@ -8,6 +8,9 @@ const MOCK_VILLAGES = [
   { id: 1, name: 'Palampur', lat: 32.1109, lng: 76.5363, risk: 0.8, active_alerts: ['Fever', 'Cough'] },
   { id: 2, name: 'Bhakra', lat: 31.3963, lng: 76.4357, risk: 0.2, active_alerts: [] },
   { id: 3, name: 'Nako', lat: 31.8814, lng: 78.6276, risk: 0.5, active_alerts: ['Diarrhea'] },
+  { id: 4, name: 'Dharamshala', lat: 32.2190, lng: 76.3234, risk: 0.6, active_alerts: ['Fever'] },
+  { id: 5, name: 'Manali', lat: 32.2396, lng: 77.1887, risk: 0.3, active_alerts: [] },
+  { id: 6, name: 'Shimla', lat: 31.1048, lng: 77.1734, risk: 0.1, active_alerts: [] },
 ];
 
 function App() {
