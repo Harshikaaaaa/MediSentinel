@@ -55,16 +55,50 @@ export default function AdminPanel() {
     e.preventDefault();
     setLoading(true);
     
-    // In a real production app, you'd use a backend edge function to create users
-    // so you don't log out the current Admin. For the college project demo,
-    // we will just show a success message or mock it.
-    const assignment = role === 'ASHA' ? `Village: ${places.find(p=>p['place name']===villageId)?.['place name'] || villageId}` : `District: ${assignedDistrict}`;
-    alert(`User ${fullName} created successfully with role ${role}!\nAssignment: ${assignment}\n(Note: Auth creation requires backend Service Key in production)`);
-    
-    setLoading(false);
-    setEmail('');
-    setPassword('');
-    setFullName('');
+    const selectedPlace = places.find(p => p['place name'] === villageId);
+    const vInfo = selectedPlace ? {
+      name: selectedPlace['place name'],
+      state: selectedPlace['state'],
+      latitude: parseFloat(selectedPlace['latitude']) || 0,
+      longitude: parseFloat(selectedPlace['longitude']) || 0
+    } : null;
+
+    try {
+      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000'}/api/users`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email,
+          password,
+          full_name: fullName,
+          role,
+          village_info: vInfo,
+          assigned_district: assignedDistrict || null
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.status === 'success') {
+        alert(`User ${fullName} created successfully with role ${role}!`);
+        fetchData(); // Refresh the table
+        setEmail('');
+        setPassword('');
+        setFullName('');
+        setVillageId('');
+        setAssignedDistrict('');
+        setPincode('');
+        setPlaces([]);
+      } else {
+        alert(`Error creating user: ${data.detail || 'Unknown error'}`);
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Failed to connect to backend API');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

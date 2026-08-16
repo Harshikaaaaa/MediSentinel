@@ -1,5 +1,6 @@
 import os
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List, Optional
 from supabase import create_client, Client
@@ -8,6 +9,14 @@ from dotenv import load_dotenv
 load_dotenv()
 
 app = FastAPI(title="MediSentinel API")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Allow all origins for dev/college project
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
@@ -34,6 +43,13 @@ class SymptomReport(BaseModel):
     severity: Optional[str] = None
     reported_via: str
 
+class CreateUserRequest(BaseModel):
+    email: str
+    password: str
+    full_name: str
+    role: str
+    village_info: Optional[VillageInfo] = None
+    assigned_district: Optional[str] = None
 
 @app.get("/")
 def read_root():
@@ -119,5 +135,50 @@ def get_recent_activity():
             .limit(15) \
             .execute()
         return {"status": "success", "data": data.data}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/users")
+def create_user(req: CreateUserRequest):
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+        
+    try:
+        # 1. Create the user in Supabase Auth
+        auth_res = supabase.auth.admin.create_user({
+            "email": req.email,
+            "password": req.password,
+            "email_confirm": True
+        })
+        user_id = auth_res.user.id
+        
+        # 2. Get or create village if ASHA
+        vid = None
+        if req.role == 'ASHA' and req.village_info:
+            existing = supabase.table("villages").select("id").eq("name", req.village_info.name).eq("state", req.village_info.state).execute()
+            if existing.data:
+                vid = existing.data[0]["id"]
+            else:
+                new_v = supabase.table("villages").insert({
+                    "name": req.village_info.name,
+                    "district": req.village_info.state, 
+                    "state": req.village_info.state,
+                    "latitude": req.village_info.latitude,
+                    "longitude": req.village_info.longitude,
+                    "population": 1000
+                }).execute()
+                vid = new_v.data[0]["id"]
+                
+        # 3. Insert into users table
+        supabase.table("users").insert({
+            "id": user_id,
+            "full_name": req.full_name,
+            "role": req.role,
+            "village": vid,
+            "assigned_district": req.assigned_district
+        }).execute()
+        
+        return {"status": "success", "user_id": user_id}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
