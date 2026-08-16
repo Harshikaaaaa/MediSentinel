@@ -1,0 +1,85 @@
+-- Supabase Schema for MediSentinel
+
+-- 1. Create Roles enum
+CREATE TYPE user_role AS ENUM ('ASHA', 'Doctor', 'Official');
+
+-- 2. Create Users table (extends auth.users)
+CREATE TABLE users (
+    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    role user_role NOT NULL,
+    full_name TEXT NOT NULL,
+    phone_number TEXT,
+    village TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 3. Create Villages table
+CREATE TABLE villages (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    district TEXT NOT NULL,
+    state TEXT NOT NULL,
+    latitude DOUBLE PRECISION NOT NULL,
+    longitude DOUBLE PRECISION NOT NULL,
+    population INTEGER,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 4. Create Symptom Reports table
+CREATE TABLE symptom_reports (
+    id SERIAL PRIMARY KEY,
+    reporter_id UUID REFERENCES users(id),
+    village_id INTEGER REFERENCES villages(id),
+    age_group TEXT NOT NULL, -- e.g., '0-5', '6-14', '15-59', '60+'
+    gender TEXT NOT NULL, -- 'Male', 'Female', 'Other'
+    symptom TEXT NOT NULL,
+    severity TEXT, -- 'Mild', 'Moderate', 'Severe'
+    reported_via TEXT NOT NULL, -- 'Web', 'Telegram'
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 5. Create Alerts table
+CREATE TABLE alerts (
+    id SERIAL PRIMARY KEY,
+    village_id INTEGER REFERENCES villages(id),
+    symptom TEXT NOT NULL,
+    case_count INTEGER NOT NULL,
+    status TEXT DEFAULT 'Active', -- 'Active', 'Resolved'
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    resolved_at TIMESTAMP WITH TIME ZONE
+);
+
+-- 6. Create ML Predictions table
+CREATE TABLE ml_predictions (
+    id SERIAL PRIMARY KEY,
+    village_id INTEGER REFERENCES villages(id),
+    prediction_score DOUBLE PRECISION NOT NULL,
+    shap_explanation JSONB,
+    model_version TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- Set up Row Level Security (RLS)
+
+-- Enable RLS on all tables
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE villages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE symptom_reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE alerts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ml_predictions ENABLE ROW LEVEL SECURITY;
+
+-- Users can read their own profile, officials/doctors can read all
+CREATE POLICY "Users can view own profile" ON users FOR SELECT USING (auth.uid() = id);
+
+-- (Note: In a real app, you would add more granular policies for ASHA, Doctor, Official roles based on JWT claims or join with the users table)
+
+-- Allow anyone to read villages (public data for map)
+CREATE POLICY "Public read access for villages" ON villages FOR SELECT USING (true);
+
+-- Allow ASHA to insert reports, Doctors/Officials to view all
+CREATE POLICY "Public insert for reports" ON symptom_reports FOR INSERT WITH CHECK (true);
+CREATE POLICY "Public read access for reports" ON symptom_reports FOR SELECT USING (true);
+
+-- Allow public read for alerts and predictions for demo purposes
+CREATE POLICY "Public read access for alerts" ON alerts FOR SELECT USING (true);
+CREATE POLICY "Public read access for ml_predictions" ON ml_predictions FOR SELECT USING (true);
