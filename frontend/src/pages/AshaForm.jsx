@@ -82,12 +82,15 @@ export default function AshaForm() {
       longitude: parseFloat(selectedPlace['longitude']) || 0
     } : null;
 
+    const { data: { user } } = await supabase.auth.getUser();
+
     const payload = {
       village_info: vInfo,
       age_group: ageGroup,
       gender: gender,
       symptom: symptomsList.join(', ') || `${currentMajor} - ${currentSub}`, // fallback if they didn't explicitly add but clicked submit
-      reported_via: "Web"
+      reported_via: "Web",
+      reporter_id: user?.id
     };
 
     try {

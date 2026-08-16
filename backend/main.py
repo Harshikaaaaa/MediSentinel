@@ -42,6 +42,7 @@ class SymptomReport(BaseModel):
     symptom: str
     severity: Optional[str] = None
     reported_via: str
+    reporter_id: Optional[str] = None
 
 class CreateUserRequest(BaseModel):
     email: str
@@ -67,6 +68,10 @@ def report_symptom(report: SymptomReport):
             existing = supabase.table("villages").select("id").eq("name", report.village_info.name).eq("state", report.village_info.state).execute()
             if existing.data:
                 vid = existing.data[0]["id"]
+                supabase.table("villages").update({
+                    "latitude": report.village_info.latitude,
+                    "longitude": report.village_info.longitude
+                }).eq("id", vid).execute()
             else:
                 new_v = supabase.table("villages").insert({
                     "name": report.village_info.name,
@@ -87,7 +92,8 @@ def report_symptom(report: SymptomReport):
             "gender": report.gender,
             "symptom": report.symptom,
             "severity": report.severity,
-            "reported_via": report.reported_via
+            "reported_via": report.reported_via,
+            "reporter_id": report.reporter_id
         }).execute()
         
         from rule_engine import check_for_outbreak
