@@ -31,7 +31,7 @@ function App() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Navigation */}
+
       <nav className="bg-white shadow-sm border-b px-6 py-4 flex justify-between items-center">
         <div className="flex items-center space-x-2 text-blue-600">
           <AlertTriangle className="h-6 w-6" />
@@ -54,7 +54,7 @@ function App() {
 
       <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row gap-6">
-          {/* Left Column - Map */}
+
           <div className="flex-1 bg-white rounded-xl shadow-sm border overflow-hidden">
             <div className="p-4 border-b bg-gray-50 flex items-center space-x-2">
               <Map className="h-5 w-5 text-gray-600" />
@@ -90,7 +90,7 @@ function App() {
             </div>
           </div>
 
-          {/* Right Column - Report Form */}
+
           <div className="w-full lg:w-96">
             <div className="bg-white rounded-xl shadow-sm border p-6">
               <div className="flex items-center space-x-2 mb-6">

@@ -5,12 +5,10 @@ from typing import List, Optional
 from supabase import create_client, Client
 from dotenv import load_dotenv
 
-# Load environment variables
 load_dotenv()
 
 app = FastAPI(title="MediSentinel API")
 
-# Supabase setup
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 
@@ -49,21 +47,18 @@ def report_symptom(report: SymptomReport):
     
     try:
         vid = report.village_id
-        # If a dynamic village is provided, upsert it first
         if report.village_info and not vid:
-            # Try to find existing first
             existing = supabase.table("villages").select("id").eq("name", report.village_info.name).eq("state", report.village_info.state).execute()
             if existing.data:
                 vid = existing.data[0]["id"]
             else:
-                # Insert new village (using mock district as state for simplicity if district isn't provided)
                 new_v = supabase.table("villages").insert({
                     "name": report.village_info.name,
                     "district": report.village_info.state, 
                     "state": report.village_info.state,
                     "latitude": report.village_info.latitude,
                     "longitude": report.village_info.longitude,
-                    "population": 1000 # default mock population
+                    "population": 1000
                 }).execute()
                 vid = new_v.data[0]["id"]
                 
@@ -79,7 +74,6 @@ def report_symptom(report: SymptomReport):
             "reported_via": report.reported_via
         }).execute()
         
-        # Trigger rule engine check for the village here
         from rule_engine import check_for_outbreak
         rule_result = check_for_outbreak(supabase, vid, report.symptom)
         

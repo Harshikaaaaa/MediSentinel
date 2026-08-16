@@ -13,10 +13,8 @@ logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 BACKEND_URL = os.getenv("BACKEND_URL", "http://127.0.0.1:8000")
 
-# States
 LANGUAGE, PINCODE, VILLAGE, AGE_GROUP, GENDER, MAJOR_SYMPTOM, SUB_SYMPTOM, ADD_ANOTHER = range(8)
 
-# Translations
 LANGUAGES = {
     "English": {
         "ask_pincode": "Please enter your 6-digit Indian Pincode:",
@@ -48,14 +46,12 @@ LANGUAGES = {
     }
 }
 
-# Fallback for Tamil and Telugu to use English text since we only have translations for Hindi right now
 LANGUAGES["தமிழ்"] = LANGUAGES["English"]
 LANGUAGES["తెలుగు"] = LANGUAGES["English"]
 
 AGE_GROUPS = ["0-5", "6-14", "15-59", "60+"]
 GENDERS = ["Male", "Female", "Other"]
 
-# 13 Major Symptoms and their Sub-symptoms
 SYMPTOMS_DICT = {
     "Fever": ["Low Grade", "High Grade", "With Chills"],
     "Cough": ["Dry Cough", "Wet Cough", "With Blood"],
@@ -87,7 +83,6 @@ def build_inline_keyboard(options, columns=2):
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    # Clear previous report data
     context.user_data.clear()
     
     langs = ["English", "हिन्दी", "தமிழ்", "తెలుగు"]
@@ -119,7 +114,6 @@ async def pincode_message(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         await update.message.reply_text(lang_data['invalid_pincode'])
         return PINCODE
         
-    # Fetch localities from zippopotam.us
     try:
         async with httpx.AsyncClient() as client:
             resp = await client.get(f"http://api.zippopotam.us/in/{pincode}", timeout=10.0)
@@ -130,10 +124,7 @@ async def pincode_message(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
                     await update.message.reply_text(lang_data['invalid_pincode'])
                     return PINCODE
                     
-                # Store full data to be used in village callback
                 context.user_data['places_cache'] = places
-                
-                # Create buttons for up to 10 places (Telegram limits button payload, just use place name)
                 place_names = [p['place name'] for p in places[:10]]
                 reply_markup = build_inline_keyboard(place_names, columns=1)
                 await update.message.reply_text(lang_data['select_village'], reply_markup=reply_markup)
@@ -156,7 +147,6 @@ async def village_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     
     selected_place = next((p for p in places if p['place name'] == selected_place_name), None)
     if selected_place:
-        # Store village info for backend insertion
         context.user_data['village_info'] = {
             "name": selected_place['place name'],
             "state": selected_place['state'],
@@ -241,7 +231,6 @@ async def add_another_callback(update: Update, context: ContextTypes.DEFAULT_TYP
         await query.edit_message_text(text=lang_data['ask_major_symptom'], reply_markup=reply_markup)
         return MAJOR_SYMPTOM
         
-    # If "No", submit report
     all_symptoms = ", ".join(context.user_data['symptoms'])
     payload = {
         "village_info": context.user_data.get('village_info'),
