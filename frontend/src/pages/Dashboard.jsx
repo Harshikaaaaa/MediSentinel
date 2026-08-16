@@ -1,0 +1,129 @@
+import React, { useState, useEffect } from 'react';
+import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
+import { Map as MapIcon, AlertTriangle } from 'lucide-react';
+import { supabase } from '../lib/supabaseClient';
+import 'leaflet/dist/leaflet.css';
+
+export default function Dashboard({ role }) {
+  const [villages, setVillages] = useState([]);
+  const [alerts, setAlerts] = useState([]);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      // For doctors/officials, we want to fetch the real heatmap data
+      const { data: vData } = await supabase.from('villages').select('*');
+      const { data: aData } = await supabase.from('alerts').select('*').eq('status', 'Active');
+      
+      if (vData) setVillages(vData);
+      if (aData) setAlerts(aData);
+    };
+    fetchData();
+  }, []);
+
+  const getColor = (alertCount) => {
+    if (alertCount > 5) return 'red';
+    if (alertCount > 0) return 'orange';
+    return 'green';
+  };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* Heatmap Area */}
+      <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div className="p-5 border-b border-slate-100 flex items-center space-x-3 bg-slate-50/50">
+          <div className="bg-blue-100 p-2 rounded-lg">
+            <MapIcon className="h-5 w-5 text-blue-700" />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold text-slate-800">Disease Heatmap</h2>
+            <p className="text-sm text-slate-500">Real-time symptom clustering and outbreak detection</p>
+          </div>
+        </div>
+        <div className="h-[600px] w-full z-0 bg-slate-100 relative">
+          <MapContainer center={[31.8, 76.5]} zoom={7} scrollWheelZoom={true} style={{ height: '100%', width: '100%' }}>
+            <TileLayer
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>'
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            />
+            {villages.map((v) => {
+              const villageAlerts = alerts.filter(a => a.village_id === v.id);
+              return (
+                <CircleMarker
+                  key={v.id}
+                  center={[v.latitude, v.longitude]}
+                  pathOptions={{ 
+                    color: getColor(villageAlerts.length), 
+                    fillColor: getColor(villageAlerts.length), 
+                    fillOpacity: 0.7 
+                  }}
+                  radius={12}
+                >
+                  <Popup>
+                    <div className="p-2">
+                      <strong className="block mb-2 text-base">{v.name}, {v.district}</strong>
+                      {villageAlerts.length > 0 ? (
+                        <div className="text-sm text-red-600 font-medium bg-red-50 p-2 rounded">
+                          {villageAlerts.map(a => (
+                            <div key={a.id} className="flex items-center gap-1">
+                              <AlertTriangle className="w-3 h-3" />
+                              {a.symptom}: {a.case_count} cases
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-sm text-emerald-600 font-medium">No active alerts</div>
+                      )}
+                    </div>
+                  </Popup>
+                </CircleMarker>
+              );
+            })}
+          </MapContainer>
+        </div>
+      </div>
+
+      {/* Alerts Panel */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col h-[680px]">
+        <div className="flex items-center space-x-3 mb-6">
+          <div className="bg-red-100 p-2 rounded-lg">
+            <AlertTriangle className="h-5 w-5 text-red-700" />
+          </div>
+          <h2 className="text-lg font-semibold text-slate-800">Active Alerts ({alerts.length})</h2>
+        </div>
+        
+        <div className="flex-1 overflow-y-auto pr-2 space-y-4">
+          {alerts.length === 0 ? (
+            <div className="text-center text-slate-500 py-10">
+              No active outbreaks detected.
+            </div>
+          ) : (
+            alerts.map(alert => {
+              const v = villages.find(v => v.id === alert.village_id);
+              return (
+                <div key={alert.id} className="bg-red-50/50 border border-red-100 p-4 rounded-xl">
+                  <div className="flex justify-between items-start mb-2">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                      {alert.symptom}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      {new Date(alert.created_at).toLocaleDateString()}
+                    </span>
+                  </div>
+                  <h3 className="font-semibold text-slate-800">{v?.name || 'Unknown Village'}</h3>
+                  <p className="text-sm text-slate-600 mt-1">
+                    Threshold breached: <strong>{alert.case_count} cases</strong> reported in 7 days.
+                  </p>
+                  {['Doctor', 'Admin'].includes(role) && (
+                    <button className="mt-3 text-sm text-blue-600 font-medium hover:text-blue-800 transition-colors">
+                      Acknowledge &rarr;
+                    </button>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

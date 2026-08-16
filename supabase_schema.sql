@@ -2,9 +2,11 @@
 
 -- 1. Create Roles enum
 DO $$ BEGIN
-    CREATE TYPE user_role AS ENUM ('ASHA', 'Doctor', 'Official');
+    CREATE TYPE user_role AS ENUM ('ASHA', 'Doctor', 'Official', 'Admin');
 EXCEPTION
-    WHEN duplicate_object THEN null;
+    WHEN duplicate_object THEN 
+        -- If enum exists, safely try to add 'Admin'
+        ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'Admin';
 END $$;
 
 -- 2. Create Users table (extends auth.users)
@@ -72,35 +74,47 @@ ALTER TABLE symptom_reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE alerts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ml_predictions ENABLE ROW LEVEL SECURITY;
 
+-- ==========================================
+-- RLS POLICIES (Role-Based Access Control)
+-- ==========================================
+
+-- Users Table: Users see their own profile. Admins see all.
 DO $$ BEGIN
-  CREATE POLICY "Users can view own profile" ON users FOR SELECT USING (auth.uid() = id);
+  CREATE POLICY "Users view own profile" ON users FOR SELECT USING (auth.uid() = id OR (SELECT role::text FROM users WHERE id = auth.uid()) = 'Admin');
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+-- Villages Table: Anyone logged in can read villages. Only Admins can insert/update, OR backend service key (bypasses RLS) for dynamic creation.
+DO $$ BEGIN
+  CREATE POLICY "Authenticated read villages" ON villages FOR SELECT USING (auth.role() = 'authenticated');
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+-- Symptom Reports: ASHA inserts for own village. ASHA reads own village. Doctors/Officials/Admins read all.
+DO $$ BEGIN
+  CREATE POLICY "ASHA insert own village" ON symptom_reports FOR INSERT WITH CHECK (
+    (SELECT role::text FROM users WHERE id = auth.uid()) = 'ASHA' AND
+    village_id = CAST((SELECT village FROM users WHERE id = auth.uid()) AS INTEGER)
+  );
 EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 DO $$ BEGIN
-  CREATE POLICY "Public read access for villages" ON villages FOR SELECT USING (true);
+  CREATE POLICY "Role based read for reports" ON symptom_reports FOR SELECT USING (
+    ((SELECT role::text FROM users WHERE id = auth.uid()) = 'ASHA' AND village_id = CAST((SELECT village FROM users WHERE id = auth.uid()) AS INTEGER))
+    OR (SELECT role::text FROM users WHERE id = auth.uid()) IN ('Doctor', 'Official', 'Admin')
+  );
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+-- Alerts & ML Predictions: Read-only for Doctor, Official, Admin. (Backend creates them using service key).
+DO $$ BEGIN
+  CREATE POLICY "High level read for alerts" ON alerts FOR SELECT USING (
+    (SELECT role::text FROM users WHERE id = auth.uid()) IN ('Doctor', 'Official', 'Admin')
+  );
 EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 DO $$ BEGIN
-  CREATE POLICY "Public insert for reports" ON symptom_reports FOR INSERT WITH CHECK (true);
+  CREATE POLICY "High level read for ml_predictions" ON ml_predictions FOR SELECT USING (
+    (SELECT role::text FROM users WHERE id = auth.uid()) IN ('Doctor', 'Official', 'Admin')
+  );
 EXCEPTION WHEN duplicate_object THEN null; END $$;
-
-DO $$ BEGIN
-  CREATE POLICY "Public read access for reports" ON symptom_reports FOR SELECT USING (true);
-EXCEPTION WHEN duplicate_object THEN null; END $$;
-
-DO $$ BEGIN
-  CREATE POLICY "Public read access for alerts" ON alerts FOR SELECT USING (true);
-EXCEPTION WHEN duplicate_object THEN null; END $$;
-
-DO $$ BEGIN
-  CREATE POLICY "Public read access for ml_predictions" ON ml_predictions FOR SELECT USING (true);
-EXCEPTION WHEN duplicate_object THEN null;
-END $$;
-
-DO $$ BEGIN
-    CREATE POLICY "Public insert access for villages" ON villages FOR INSERT WITH CHECK (true);
-EXCEPTION WHEN duplicate_object THEN null;
-END $$;
 
 -- ==========================================
 -- SEED DATA
