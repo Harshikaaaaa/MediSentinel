@@ -45,10 +45,17 @@ export default function AdminPanel() {
   }, []);
 
   const fetchData = async () => {
-    const { data: uData } = await supabase.from('users').select('*');
-    const { data: vData } = await supabase.from('villages').select('*');
-    if (uData) setUsers(uData);
-    if (vData) setVillages(vData);
+    try {
+      const uRes = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/users`);
+      const uData = await uRes.json();
+      if (uData.status === 'success') setUsers(uData.data);
+
+      const vRes = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/villages`);
+      const vData = await vRes.json();
+      if (vData.status === 'success') setVillages(vData.data);
+    } catch (err) {
+      console.error('Failed to fetch admin data', err);
+    }
   };
 
   const handleCreateUser = async (e) => {

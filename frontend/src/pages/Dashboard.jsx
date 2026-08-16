@@ -11,15 +11,21 @@ export default function Dashboard({ role }) {
 
   useEffect(() => {
     const fetchData = async () => {
-      // For doctors/officials, we want to fetch the real heatmap data
-      const { data: vData } = await supabase.from('villages').select('*');
-      const { data: aData } = await supabase.from('alerts').select('*').eq('status', 'Active');
-      
-      if (vData) setVillages(vData);
-      if (aData) setAlerts(aData);
+      // For doctors/officials, we want to fetch the real heatmap data via backend API
+      try {
+        const vRes = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/villages`);
+        const vData = await vRes.json();
+        if (vData.status === 'success') setVillages(vData.data);
+
+        const aRes = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/alerts`);
+        const aData = await aRes.json();
+        if (aData.status === 'success') setAlerts(aData.data);
+      } catch (err) {
+        console.error('Failed to fetch dashboard data', err);
+      }
 
       try {
-        const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/activity/recent`);
+        const res = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/activity/recent`);
         const actData = await res.json();
         if (actData.status === 'success') setActivities(actData.data);
       } catch (err) {

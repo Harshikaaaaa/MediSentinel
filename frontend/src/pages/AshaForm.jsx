@@ -22,6 +22,7 @@ export default function AshaForm() {
   const [villageInfo, setVillageInfo] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [errorMsg, setErrorMsg] = useState(null);
 
   // Pincode state
   const [pincode, setPincode] = useState('');
@@ -69,6 +70,7 @@ export default function AshaForm() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
+    setErrorMsg(null);
     
     const selectedPlace = places.find(p => p['place name'] === selectedPlaceName);
     const vInfo = selectedPlace ? {
@@ -95,13 +97,17 @@ export default function AshaForm() {
       
       if (res.ok) {
         setSuccess(true);
+        setSymptomsList([]);
         setTimeout(() => setSuccess(false), 3000);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setErrorMsg(`Failed to submit report: ${data.detail || res.statusText}`);
       }
     } catch (err) {
       console.error(err);
+      setErrorMsg('Network error: Could not connect to the backend.');
     }
     setSubmitting(false);
-    setSymptomsList([]); // Reset on success
   };
 
   return (
@@ -138,6 +144,11 @@ export default function AshaForm() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-6">
+              {errorMsg && (
+                <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm flex items-center border border-red-200">
+                  <span className="block sm:inline">{errorMsg}</span>
+                </div>
+              )}
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-4">
                 <label className="block text-sm font-medium text-slate-700">
                   Location Verification
@@ -270,7 +281,7 @@ export default function AshaForm() {
               <div className="pt-4">
                 <button
                   type="submit"
-                  disabled={submitting || (symptomsList.length === 0 && !currentMajor)}
+                  disabled={submitting || (symptomsList.length === 0 && !currentMajor) || (!selectedPlaceName && places.length > 0) || (places.length === 0 && !selectedPlaceName)}
                   className="w-full flex justify-center items-center bg-blue-600 text-white font-medium py-3.5 px-4 rounded-xl hover:bg-blue-700 transition-all focus:ring-4 focus:ring-blue-200 disabled:opacity-70 shadow-lg shadow-blue-500/30"
                 >
                   {submitting ? 'Submitting to database...' : 'Submit Official Report'}

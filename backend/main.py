@@ -139,6 +139,18 @@ def get_recent_activity():
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.get("/api/users")
+def get_users():
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+        
+    try:
+        data = supabase.table("users").select("*").execute()
+        return {"status": "success", "data": data.data}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @app.post("/api/users")
 def create_user(req: CreateUserRequest):
     if not supabase:
