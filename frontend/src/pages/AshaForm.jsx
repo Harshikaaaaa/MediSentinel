@@ -1,6 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { FileText, CheckCircle } from 'lucide-react';
+import { FileText, CheckCircle, Plus, X } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
+
+const SYMPTOMS_DICT = {
+    "Fever": ["Low Grade", "High Grade", "With Chills"],
+    "Cough": ["Dry Cough", "Wet Cough", "With Blood"],
+    "Diarrhea": ["Watery", "Bloody", "With Vomiting"],
+    "Rash": ["Red Spots", "Itchy", "Blisters"],
+    "Headache": ["Mild", "Severe", "Throbbing"],
+    "Breathing Difficulty": ["Mild Shortness", "Severe Wheezing", "Painful Breathing"],
+    "Fatigue": ["Mild Tiredness", "Extreme Exhaustion"],
+    "Nausea": ["Without Vomiting", "With Vomiting"],
+    "Muscle Pain": ["Localized", "Full Body Aches"],
+    "Sore Throat": ["Mild Pain", "Difficulty Swallowing"],
+    "Loss of Taste/Smell": ["Partial", "Complete"],
+    "Chest Pain": ["Sharp", "Dull Ache", "Pressure"],
+    "Abdominal Pain": ["Upper Abdomen", "Lower Abdomen", "Cramps"]
+};
 
 export default function AshaForm() {
   const [villageInfo, setVillageInfo] = useState(null);
@@ -16,7 +32,20 @@ export default function AshaForm() {
   // Form state
   const [ageGroup, setAgeGroup] = useState('0-5');
   const [gender, setGender] = useState('Male');
-  const [symptom, setSymptom] = useState('Fever - High Grade');
+  const [symptomsList, setSymptomsList] = useState([]);
+  const [currentMajor, setCurrentMajor] = useState('Fever');
+  const [currentSub, setCurrentSub] = useState(SYMPTOMS_DICT['Fever'][0]);
+
+  const handleAddSymptom = () => {
+    const combined = `${currentMajor} - ${currentSub}`;
+    if (!symptomsList.includes(combined)) {
+      setSymptomsList([...symptomsList, combined]);
+    }
+  };
+
+  const removeSymptom = (symToRemove) => {
+    setSymptomsList(symptomsList.filter(s => s !== symToRemove));
+  };
 
   const handlePincodeSearch = async () => {
     if (pincode.length !== 6) return;
@@ -53,7 +82,7 @@ export default function AshaForm() {
       village_info: vInfo,
       age_group: ageGroup,
       gender: gender,
-      symptom: symptom,
+      symptom: symptomsList.join(', ') || `${currentMajor} - ${currentSub}`, // fallback if they didn't explicitly add but clicked submit
       reported_via: "Web"
     };
 
@@ -72,6 +101,7 @@ export default function AshaForm() {
       console.error(err);
     }
     setSubmitting(false);
+    setSymptomsList([]); // Reset on success
   };
 
   return (
@@ -176,31 +206,71 @@ export default function AshaForm() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">
-                  Primary Symptom
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <label className="block text-sm font-medium text-slate-700 mb-3">
+                  Patient Symptoms
                 </label>
-                <select 
-                  value={symptom} 
-                  onChange={e => setSymptom(e.target.value)}
-                  className="w-full border-slate-300 rounded-xl shadow-sm py-3 px-4 focus:ring-blue-500 focus:border-blue-500 bg-slate-50"
-                >
-                  <option value="Fever - High Grade">Fever - High Grade</option>
-                  <option value="Fever - Low Grade">Fever - Low Grade</option>
-                  <option value="Cough - Dry">Cough - Dry Cough</option>
-                  <option value="Cough - Wet">Cough - Wet Cough</option>
-                  <option value="Diarrhea - Watery">Diarrhea - Watery</option>
-                  <option value="Rash - Red Spots">Rash - Red Spots</option>
-                  <option value="Headache - Severe">Headache - Severe</option>
-                  <option value="Breathing Difficulty">Breathing Difficulty</option>
-                </select>
-                <p className="text-xs text-slate-500 mt-2">Select from the standardized WHO symptom dictionary.</p>
+                <div className="flex flex-col md:flex-row gap-3 mb-4">
+                  <div className="flex-1">
+                    <select 
+                      value={currentMajor} 
+                      onChange={e => {
+                         setCurrentMajor(e.target.value);
+                         setCurrentSub(SYMPTOMS_DICT[e.target.value][0]);
+                      }}
+                      className="w-full border-slate-300 rounded-lg shadow-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500"
+                    >
+                      {Object.keys(SYMPTOMS_DICT).map(major => (
+                        <option key={major} value={major}>{major}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex-1">
+                    <select 
+                      value={currentSub} 
+                      onChange={e => setCurrentSub(e.target.value)}
+                      className="w-full border-slate-300 rounded-lg shadow-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500"
+                    >
+                      {SYMPTOMS_DICT[currentMajor].map(sub => (
+                        <option key={sub} value={sub}>{sub}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <button 
+                    type="button"
+                    onClick={handleAddSymptom}
+                    className="flex items-center justify-center bg-indigo-100 hover:bg-indigo-200 text-indigo-700 px-4 py-2.5 rounded-lg font-medium transition-colors"
+                  >
+                    <Plus className="w-4 h-4 mr-1" /> Add
+                  </button>
+                </div>
+                
+                {symptomsList.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {symptomsList.map((sym, idx) => (
+                      <div key={idx} className="flex items-center bg-blue-100 text-blue-800 px-3 py-1.5 rounded-full text-sm font-medium">
+                        <span>{sym}</span>
+                        <button 
+                          type="button"
+                          onClick={() => removeSymptom(sym)}
+                          className="ml-2 text-blue-600 hover:text-blue-900 focus:outline-none"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-slate-500 italic">
+                    No symptoms added yet. Please add at least one symptom above.
+                  </p>
+                )}
               </div>
 
               <div className="pt-4">
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || (symptomsList.length === 0 && !currentMajor)}
                   className="w-full flex justify-center items-center bg-blue-600 text-white font-medium py-3.5 px-4 rounded-xl hover:bg-blue-700 transition-all focus:ring-4 focus:ring-blue-200 disabled:opacity-70 shadow-lg shadow-blue-500/30"
                 >
                   {submitting ? 'Submitting to database...' : 'Submit Official Report'}
