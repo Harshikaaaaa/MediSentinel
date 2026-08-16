@@ -4,36 +4,53 @@ import { supabase } from '../lib/supabaseClient';
 
 export default function AshaForm() {
   const [villageInfo, setVillageInfo] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+
+  // Pincode state
+  const [pincode, setPincode] = useState('');
+  const [places, setPlaces] = useState([]);
+  const [selectedPlaceName, setSelectedPlaceName] = useState('');
+  const [fetchingPincode, setFetchingPincode] = useState(false);
 
   // Form state
   const [ageGroup, setAgeGroup] = useState('0-5');
   const [gender, setGender] = useState('Male');
-  const [symptom, setSymptom] = useState('Fever');
+  const [symptom, setSymptom] = useState('Fever - High Grade');
 
-  useEffect(() => {
-    const fetchAshaVillage = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data: userData } = await supabase.from('users').select('village').eq('id', user.id).single();
-        if (userData?.village) {
-          const { data: vData } = await supabase.from('villages').select('*').eq('id', userData.village).single();
-          setVillageInfo(vData);
-        }
+  const handlePincodeSearch = async () => {
+    if (pincode.length !== 6) return;
+    setFetchingPincode(true);
+    try {
+      const res = await fetch(`http://api.zippopotam.us/in/${pincode}`);
+      if (res.ok) {
+        const data = await res.json();
+        setPlaces(data.places || []);
+        setSelectedPlaceName('');
+      } else {
+        setPlaces([]);
       }
-      setLoading(false);
-    };
-    fetchAshaVillage();
-  }, []);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setFetchingPincode(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
     
+    const selectedPlace = places.find(p => p['place name'] === selectedPlaceName);
+    const vInfo = selectedPlace ? {
+      name: selectedPlace['place name'],
+      state: selectedPlace['state'],
+      latitude: parseFloat(selectedPlace['latitude']) || 0,
+      longitude: parseFloat(selectedPlace['longitude']) || 0
+    } : null;
+
     const payload = {
-      village_id: villageInfo?.id,
+      village_info: vInfo,
       age_group: ageGroup,
       gender: gender,
       symptom: symptom,
@@ -57,8 +74,6 @@ export default function AshaForm() {
     setSubmitting(false);
   };
 
-  if (loading) return <div className="p-8 text-center text-slate-500">Loading your assignments...</div>;
-
   return (
     <div className="max-w-2xl mx-auto">
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -70,7 +85,7 @@ export default function AshaForm() {
             <div>
               <h2 className="text-xl font-bold">Log Symptom Report</h2>
               <p className="text-blue-100 text-sm mt-1">
-                Assigned Village: <strong className="bg-white/20 px-2 py-0.5 rounded">{villageInfo?.name || 'Unknown'}</strong>
+                Please provide location and patient details below
               </p>
             </div>
           </div>
@@ -93,6 +108,41 @@ export default function AshaForm() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-6">
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-4">
+                <label className="block text-sm font-medium text-slate-700">
+                  Location Verification
+                </label>
+                <div className="flex space-x-2">
+                  <input 
+                    type="text" placeholder="Enter 6-digit Pincode" 
+                    value={pincode} onChange={e => setPincode(e.target.value)}
+                    maxLength={6} required
+                    className="flex-1 border-slate-300 rounded-lg shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                  <button 
+                    type="button" onClick={handlePincodeSearch} disabled={fetchingPincode}
+                    className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 rounded-lg font-medium transition-colors"
+                  >
+                    {fetchingPincode ? '...' : 'Search'}
+                  </button>
+                </div>
+
+                {places.length > 0 && (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-500 mb-1">Select Village / Locality</label>
+                    <select 
+                      value={selectedPlaceName} onChange={e => setSelectedPlaceName(e.target.value)} required
+                      className="w-full border-slate-300 rounded-lg shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500"
+                    >
+                      <option value="">-- Select --</option>
+                      {places.map((p, i) => (
+                        <option key={i} value={p['place name']}>{p['place name']}, {p['state']}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
               <div className="grid grid-cols-2 gap-6">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-2">

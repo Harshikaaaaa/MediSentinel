@@ -12,7 +12,33 @@ export default function AdminPanel() {
   const [fullName, setFullName] = useState('');
   const [role, setRole] = useState('ASHA');
   const [villageId, setVillageId] = useState('');
+  const [assignedDistrict, setAssignedDistrict] = useState('');
+  const [pincode, setPincode] = useState('');
+  const [places, setPlaces] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [fetchingPincode, setFetchingPincode] = useState(false);
+
+  const handlePincodeSearch = async () => {
+    if (pincode.length !== 6) return;
+    setFetchingPincode(true);
+    try {
+      const res = await fetch(`http://api.zippopotam.us/in/${pincode}`);
+      if (res.ok) {
+        const data = await res.json();
+        setPlaces(data.places || []);
+        if (data.places && data.places.length > 0) {
+           setAssignedDistrict(data.places[0].state);
+           setVillageId('');
+        }
+      } else {
+        setPlaces([]);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setFetchingPincode(false);
+    }
+  };
 
   useEffect(() => {
     fetchData();
@@ -32,7 +58,8 @@ export default function AdminPanel() {
     // In a real production app, you'd use a backend edge function to create users
     // so you don't log out the current Admin. For the college project demo,
     // we will just show a success message or mock it.
-    alert(`User ${fullName} created successfully with role ${role}!\n(Note: Auth creation requires backend Service Key in production)`);
+    const assignment = role === 'ASHA' ? `Village: ${places.find(p=>p['place name']===villageId)?.['place name'] || villageId}` : `District: ${assignedDistrict}`;
+    alert(`User ${fullName} created successfully with role ${role}!\nAssignment: ${assignment}\n(Note: Auth creation requires backend Service Key in production)`);
     
     setLoading(false);
     setEmail('');
@@ -86,18 +113,45 @@ export default function AdminPanel() {
             </select>
           </div>
           
-          {role === 'ASHA' && (
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Assign Village</label>
-              <select 
-                value={villageId} onChange={e => setVillageId(e.target.value)} required
-                className="w-full border-slate-300 rounded-lg shadow-sm py-2 px-3 focus:ring-indigo-500 focus:border-indigo-500"
-              >
-                <option value="">-- Select Village --</option>
-                {villages.map(v => (
-                  <option key={v.id} value={v.id}>{v.name}, {v.district}</option>
-                ))}
-              </select>
+          {role !== 'Admin' && (
+            <div className="space-y-4 p-4 bg-slate-50 border border-slate-200 rounded-lg">
+              <label className="block text-sm font-medium text-slate-800">Location Assignment</label>
+              <div className="flex space-x-2">
+                <input 
+                  type="text" placeholder="Enter 6-digit Pincode" value={pincode}
+                  onChange={e => setPincode(e.target.value)}
+                  maxLength={6}
+                  className="flex-1 border-slate-300 rounded-lg shadow-sm py-2 px-3 focus:ring-indigo-500 focus:border-indigo-500"
+                />
+                <button 
+                  type="button" onClick={handlePincodeSearch} disabled={fetchingPincode}
+                  className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 rounded-lg font-medium transition-colors"
+                >
+                  {fetchingPincode ? '...' : 'Search'}
+                </button>
+              </div>
+
+              {places.length > 0 && role === 'ASHA' && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-500 mb-1">Select Village</label>
+                  <select 
+                    value={villageId} onChange={e => setVillageId(e.target.value)} required
+                    className="w-full border-slate-300 rounded-lg shadow-sm py-2 px-3 focus:ring-indigo-500 focus:border-indigo-500"
+                  >
+                    <option value="">-- Select Locality --</option>
+                    {places.map((p, i) => (
+                      <option key={i} value={p['place name']}>{p['place name']}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              
+              {places.length > 0 && ['Doctor', 'Official'].includes(role) && (
+                 <div>
+                   <label className="block text-xs font-medium text-slate-500 mb-1">Assigned District</label>
+                   <input type="text" disabled value={assignedDistrict} className="w-full border-slate-200 bg-slate-100 rounded-lg shadow-sm py-2 px-3 text-slate-600" />
+                 </div>
+              )}
             </div>
           )}
 
@@ -158,7 +212,8 @@ export default function AdminPanel() {
                     <td className="px-4 py-3 text-slate-600">
                       {u.role === 'ASHA' ? 
                         (villages.find(v => v.id.toString() === u.village)?.name || `Village ID: ${u.village}`) 
-                        : 'District-Wide'}
+                        : u.role === 'Admin' ? 'System Admin' 
+                        : u.assigned_district || 'District-Wide'}
                     </td>
                     <td className="px-4 py-3">
                       <span className="flex items-center text-emerald-600">

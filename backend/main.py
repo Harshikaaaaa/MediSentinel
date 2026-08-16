@@ -104,3 +104,20 @@ def get_alerts():
         return {"status": "success", "data": data.data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/activity/recent")
+def get_recent_activity():
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+        
+    try:
+        # Join symptom_reports with users and villages
+        data = supabase.table("symptom_reports") \
+            .select("id, symptom, severity, age_group, gender, created_at, users(full_name, role), villages(name, district, state)") \
+            .order("created_at", desc=True) \
+            .limit(15) \
+            .execute()
+        return {"status": "success", "data": data.data}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS users (
     role user_role NOT NULL,
     full_name TEXT NOT NULL,
     phone_number TEXT,
-    village TEXT,
+    village TEXT, -- stores village_id for ASHA
+    assigned_district TEXT, -- stores district name for Doctor/Official
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -88,7 +89,7 @@ DO $$ BEGIN
   CREATE POLICY "Authenticated read villages" ON villages FOR SELECT USING (auth.role() = 'authenticated');
 EXCEPTION WHEN duplicate_object THEN null; END $$;
 
--- Symptom Reports: ASHA inserts for own village. ASHA reads own village. Doctors/Officials/Admins read all.
+-- Symptom Reports: ASHA inserts for own village. ASHA reads own village. Doctors/Officials read own district. Admins read all.
 DO $$ BEGIN
   CREATE POLICY "ASHA insert own village" ON symptom_reports FOR INSERT WITH CHECK (
     (SELECT role::text FROM users WHERE id = auth.uid()) = 'ASHA' AND
@@ -99,20 +100,23 @@ EXCEPTION WHEN duplicate_object THEN null; END $$;
 DO $$ BEGIN
   CREATE POLICY "Role based read for reports" ON symptom_reports FOR SELECT USING (
     ((SELECT role::text FROM users WHERE id = auth.uid()) = 'ASHA' AND village_id = CAST((SELECT village FROM users WHERE id = auth.uid()) AS INTEGER))
-    OR (SELECT role::text FROM users WHERE id = auth.uid()) IN ('Doctor', 'Official', 'Admin')
+    OR ((SELECT role::text FROM users WHERE id = auth.uid()) IN ('Doctor', 'Official') AND (SELECT district FROM villages WHERE id = village_id) = (SELECT assigned_district FROM users WHERE id = auth.uid()))
+    OR (SELECT role::text FROM users WHERE id = auth.uid()) = 'Admin'
   );
 EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 -- Alerts & ML Predictions: Read-only for Doctor, Official, Admin. (Backend creates them using service key).
 DO $$ BEGIN
   CREATE POLICY "High level read for alerts" ON alerts FOR SELECT USING (
-    (SELECT role::text FROM users WHERE id = auth.uid()) IN ('Doctor', 'Official', 'Admin')
+    ((SELECT role::text FROM users WHERE id = auth.uid()) IN ('Doctor', 'Official') AND (SELECT district FROM villages WHERE id = village_id) = (SELECT assigned_district FROM users WHERE id = auth.uid()))
+    OR (SELECT role::text FROM users WHERE id = auth.uid()) = 'Admin'
   );
 EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 DO $$ BEGIN
   CREATE POLICY "High level read for ml_predictions" ON ml_predictions FOR SELECT USING (
-    (SELECT role::text FROM users WHERE id = auth.uid()) IN ('Doctor', 'Official', 'Admin')
+    ((SELECT role::text FROM users WHERE id = auth.uid()) IN ('Doctor', 'Official') AND (SELECT district FROM villages WHERE id = village_id) = (SELECT assigned_district FROM users WHERE id = auth.uid()))
+    OR (SELECT role::text FROM users WHERE id = auth.uid()) = 'Admin'
   );
 EXCEPTION WHEN duplicate_object THEN null; END $$;
 

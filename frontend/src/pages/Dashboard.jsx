@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
-import { Map as MapIcon, AlertTriangle } from 'lucide-react';
+import { Map as MapIcon, AlertTriangle, Activity } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import 'leaflet/dist/leaflet.css';
 
 export default function Dashboard({ role }) {
   const [villages, setVillages] = useState([]);
   const [alerts, setAlerts] = useState([]);
+  const [activities, setActivities] = useState([]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -16,6 +17,14 @@ export default function Dashboard({ role }) {
       
       if (vData) setVillages(vData);
       if (aData) setAlerts(aData);
+
+      try {
+        const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/activity/recent`);
+        const actData = await res.json();
+        if (actData.status === 'success') setActivities(actData.data);
+      } catch (err) {
+        console.error('Failed to fetch recent activity', err);
+      }
     };
     fetchData();
   }, []);
@@ -27,7 +36,8 @@ export default function Dashboard({ role }) {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div className="flex flex-col gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Heatmap Area */}
       <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="p-5 border-b border-slate-100 flex items-center space-x-3 bg-slate-50/50">
@@ -122,6 +132,60 @@ export default function Dashboard({ role }) {
               );
             })
           )}
+        </div>
+      </div>
+      </div>
+
+      {/* Recent Activity Panel */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div className="p-5 border-b border-slate-100 flex items-center space-x-3 bg-slate-50/50">
+          <div className="bg-purple-100 p-2 rounded-lg">
+            <Activity className="h-5 w-5 text-purple-700" />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold text-slate-800">Recent Activity Log</h2>
+            <p className="text-sm text-slate-500">Latest symptoms reported across the network</p>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm text-slate-600">
+            <thead className="bg-slate-50/50 text-xs uppercase text-slate-500">
+              <tr>
+                <th className="px-6 py-4 font-medium">Time</th>
+                <th className="px-6 py-4 font-medium">Reporter</th>
+                <th className="px-6 py-4 font-medium">Location</th>
+                <th className="px-6 py-4 font-medium">Patient</th>
+                <th className="px-6 py-4 font-medium">Symptom</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {activities.length === 0 ? (
+                <tr><td colSpan="5" className="px-6 py-8 text-center text-slate-500">No recent activity found.</td></tr>
+              ) : (
+                activities.map(act => (
+                  <tr key={act.id} className="hover:bg-slate-50/50 transition-colors">
+                    <td className="px-6 py-4 whitespace-nowrap">{new Date(act.created_at).toLocaleString()}</td>
+                    <td className="px-6 py-4">
+                      <div className="font-medium text-slate-800">{act.users?.full_name || 'Unknown'}</div>
+                      <div className="text-xs text-slate-500">{act.users?.role || 'User'}</div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="font-medium text-slate-800">{act.villages?.name || 'Unknown'}</div>
+                      <div className="text-xs text-slate-500">{act.villages?.district}, {act.villages?.state}</div>
+                    </td>
+                    <td className="px-6 py-4">
+                      {act.age_group} • {act.gender}
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700">
+                        {act.symptom}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
