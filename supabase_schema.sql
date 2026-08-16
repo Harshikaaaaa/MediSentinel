@@ -78,9 +78,9 @@ ALTER TABLE ml_predictions ENABLE ROW LEVEL SECURITY;
 -- RLS POLICIES (Role-Based Access Control)
 -- ==========================================
 
--- Users Table: Users see their own profile. Admins see all.
+-- Users Table: All authenticated users can view the directory (avoids infinite recursion)
 DO $$ BEGIN
-  CREATE POLICY "Users view own profile" ON users FOR SELECT USING (auth.uid() = id OR (SELECT role::text FROM users WHERE id = auth.uid()) = 'Admin');
+  CREATE POLICY "Users view own profile" ON users FOR SELECT USING (auth.role() = 'authenticated');
 EXCEPTION WHEN duplicate_object THEN null; END $$;
 
 -- Villages Table: Anyone logged in can read villages. Only Admins can insert/update, OR backend service key (bypasses RLS) for dynamic creation.
