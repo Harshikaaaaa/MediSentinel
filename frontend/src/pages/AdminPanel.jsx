@@ -316,9 +316,18 @@ export default function AdminPanel() {
                           )}
                         </div>
                       ) : (
-                        <span className="flex items-center text-emerald-600">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span> Active
-                        </span>
+                        <div className="flex items-center justify-between">
+                          <span className="flex items-center text-emerald-600">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span> Active
+                          </span>
+                          <button 
+                            onClick={() => handleDeleteUser(u.id)}
+                            className="text-xs bg-red-50 text-red-600 hover:bg-red-100 px-2 py-1 rounded transition-colors"
+                            title="Delete User"
+                          >
+                            Delete
+                          </button>
+                        </div>
                       )}
                     </td>
                   </tr>

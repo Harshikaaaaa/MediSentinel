@@ -12,6 +12,7 @@ export default function RegisterScreen() {
   const [pincode, setPincode] = useState('');
   const [village, setVillage] = useState('');
   const [places, setPlaces] = useState([]);
+  const [fetchingPincode, setFetchingPincode] = useState(false);
   const [latitude, setLatitude] = useState(null);
   const [longitude, setLongitude] = useState(null);
   const [idProof, setIdProof] = useState(null);
@@ -52,6 +53,7 @@ export default function RegisterScreen() {
   const fetchPincodeDetails = async (pin) => {
     setPincode(pin);
     if (pin.length === 6) {
+      setFetchingPincode(true);
       try {
         const res = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
         const data = await res.json();
@@ -59,16 +61,18 @@ export default function RegisterScreen() {
           const postOffices = data[0].PostOffice;
           setPlaces(postOffices);
           if (postOffices.length === 1) {
-            setVillage(`${postOffices[0].Name}, ${postOffices[0].District}, ${postOffices[0].State}`);
+            setVillage(postOffices[0].Name);
           } else {
-             setVillage(''); // Let user pick from dropdown
+             setVillage('');
           }
         } else {
           setPlaces([]);
+          setVillage('');
         }
       } catch (err) {
         console.log("Pincode fetch error", err);
       }
+      setFetchingPincode(false);
     }
   };
 
@@ -169,45 +173,56 @@ export default function RegisterScreen() {
           onChangeText={setPassword}
           secureTextEntry
         />
-        <View style={styles.locationRow}>
-          <TextInput
-            style={[styles.input, { flex: 1, marginBottom: 0 }]}
-            placeholder="Enter Pincode"
-            value={pincode}
-            onChangeText={fetchPincodeDetails}
-            keyboardType="numeric"
-            maxLength={6}
-          />
-          <TouchableOpacity style={styles.gpsButton} onPress={fetchLocation} disabled={loading}>
-            <Text style={styles.gpsButtonText}>📍 GPS</Text>
-          </TouchableOpacity>
-        </View>
-        
-        {places.length > 1 && !village && (
-          <View style={styles.pickerContainer}>
-            <Text style={styles.pickerLabel}>Select Locality:</Text>
-            {places.map((place, index) => (
-              <TouchableOpacity 
-                key={index} 
-                style={styles.pickerItem}
-                onPress={() => setVillage(`${place.Name}, ${place.District}, ${place.State}`)}
-              >
-                <Text>{place.Name}</Text>
-              </TouchableOpacity>
-            ))}
+        <View style={styles.locationAssignmentCard}>
+          <Text style={styles.cardTitle}>Location Assignment</Text>
+          <View style={styles.locationRow}>
+            <TextInput
+              style={[styles.input, { flex: 1, marginBottom: 0, backgroundColor: 'white' }]}
+              placeholder="Enter 6-digit Pincode"
+              value={pincode}
+              onChangeText={(t) => { setPincode(t); if(t.length !== 6) setPlaces([]); }}
+              keyboardType="numeric"
+              maxLength={6}
+            />
+            <TouchableOpacity 
+              style={styles.searchBtn} 
+              onPress={() => fetchPincodeDetails(pincode)} 
+              disabled={fetchingPincode}
+            >
+              <Text style={styles.searchBtnText}>{fetchingPincode ? '...' : 'Search'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.searchBtn} onPress={fetchLocation} disabled={loading}>
+              <Text style={styles.searchBtnText}>📍 GPS</Text>
+            </TouchableOpacity>
           </View>
-        )}
 
-        {places.length === 0 && pincode.length === 6 && !village && (
-          <TextInput
-            style={styles.input}
-            placeholder="Manually enter Locality/Village"
-            value={village}
-            onChangeText={setVillage}
-          />
-        )}
-
-        {village ? <Text style={styles.locationText}>Selected: {village}</Text> : null}
+          {places.length > 0 && (
+            <View style={{ marginTop: 12 }}>
+              <Text style={styles.labelSmall}>Select Village/Locality</Text>
+              <View style={styles.pickerContainer}>
+                {places.map((place, index) => (
+                  <TouchableOpacity 
+                    key={index} 
+                    style={[styles.pickerItem, village === place.Name && styles.pickerItemSelected]}
+                    onPress={() => setVillage(place.Name)}
+                  >
+                    <Text style={village === place.Name ? styles.pickerItemTextSelected : {}}>{place.Name}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          )}
+          {places.length === 0 && pincode.length === 6 && (
+            <View style={{ marginTop: 12 }}>
+               <TextInput
+                style={[styles.input, { backgroundColor: 'white', marginBottom: 0 }]}
+                placeholder="Manually enter Locality/Village"
+                value={village}
+                onChangeText={setVillage}
+              />
+            </View>
+          )}
+        </View
 
         <TouchableOpacity style={styles.imageButton} onPress={pickImage}>
           <Text style={styles.imageButtonText}>
@@ -343,4 +358,43 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
   },
+  locationAssignmentCard: {
+    backgroundColor: '#F9FAFB',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    marginBottom: 16,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#1F2937',
+    marginBottom: 12,
+  },
+  searchBtn: {
+    backgroundColor: '#E5E7EB',
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+  },
+  searchBtnText: {
+    color: '#374151',
+    fontWeight: '600',
+  },
+  labelSmall: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 6,
+  },
+  pickerItemSelected: {
+    backgroundColor: '#EFF6FF',
+  },
+  pickerItemTextSelected: {
+    color: '#2563EB',
+    fontWeight: '600',
+  },
 });
+

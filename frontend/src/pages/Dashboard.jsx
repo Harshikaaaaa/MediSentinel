@@ -172,8 +172,8 @@ export default function Dashboard({ role }) {
                   <tr key={act.id} className="hover:bg-slate-50/50 transition-colors">
                     <td className="px-6 py-4 whitespace-nowrap">{new Date(act.created_at).toLocaleString()}</td>
                     <td className="px-6 py-4">
-                      <div className="font-medium text-slate-800">{act.users?.full_name || 'Unknown'}</div>
-                      <div className="text-xs text-slate-500">{act.users?.role || 'User'}</div>
+                      <div className="font-medium text-slate-800">{act.users?.full_name || 'Deleted User'}</div>
+                      <div className="text-xs text-slate-500">{act.users?.role || 'Deleted Account'}</div>
                     </td>
                     <td className="px-6 py-4">
                       <div className="font-medium text-slate-800">{act.villages?.name || 'Unknown'}</div>

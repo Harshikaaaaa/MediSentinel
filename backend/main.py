@@ -222,6 +222,21 @@ def update_user_status(user_id: str, req: UpdateUserStatusRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.delete("/api/users/{user_id}")
+def delete_user(user_id: str):
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+    try:
+        # 1. Nullify symptom_reports for this user (in case ON DELETE SET NULL isn't in schema)
+        supabase.table("symptom_reports").update({"reporter_id": None}).eq("reporter_id", user_id).execute()
+        # 2. Delete from users table
+        supabase.table("users").delete().eq("id", user_id).execute()
+        # 3. Delete from Auth (this completely removes them)
+        supabase.auth.admin.delete_user(user_id)
+        return {"status": "success"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 @app.get("/api/telegram/auth/{chat_id}")
 def check_telegram_auth(chat_id: str):
     if not supabase:
