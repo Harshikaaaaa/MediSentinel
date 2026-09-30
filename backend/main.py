@@ -52,6 +52,13 @@ class CreateUserRequest(BaseModel):
     village_info: Optional[VillageInfo] = None
     assigned_district: Optional[str] = None
 
+class UpdateUserStatusRequest(BaseModel):
+    status: str
+
+class TelegramAuthRequest(BaseModel):
+    chat_id: str
+    phone_number: str
+
 @app.get("/")
 def read_root():
     return {"status": "active", "service": "MediSentinel Backend"}
@@ -198,6 +205,57 @@ def create_user(req: CreateUserRequest):
         }).execute()
         
         return {"status": "success", "user_id": user_id}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.put("/api/users/{user_id}/status")
+def update_user_status(user_id: str, req: UpdateUserStatusRequest):
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+    try:
+        data = supabase.table("users").update({"status": req.status}).eq("id", user_id).execute()
+        if not data.data:
+            raise HTTPException(status_code=404, detail="User not found")
+        return {"status": "success", "data": data.data[0]}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/telegram/auth/{chat_id}")
+def check_telegram_auth(chat_id: str):
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+    try:
+        data = supabase.table("users").select("id, status, full_name, village").eq("telegram_chat_id", chat_id).execute()
+        if data.data:
+            return {"authenticated": True, "user": data.data[0]}
+        return {"authenticated": False}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/telegram/auth")
+def link_telegram_auth(req: TelegramAuthRequest):
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+    try:
+        clean_phone = "".join(filter(str.isdigit, req.phone_number))
+        if len(clean_phone) > 10: clean_phone = clean_phone[-10:]
+        
+        users = supabase.table("users").select("*").execute()
+        for u in users.data:
+            db_phone = "".join(filter(str.isdigit, u.get("phone_number") or ""))
+            if len(db_phone) > 10: db_phone = db_phone[-10:]
+            
+            if db_phone == clean_phone and clean_phone != "":
+                if u.get("status") != "approved":
+                    raise HTTPException(status_code=403, detail="Account pending or rejected")
+                supabase.table("users").update({"telegram_chat_id": req.chat_id}).eq("id", u["id"]).execute()
+                return {"status": "success", "user": u}
+                
+        raise HTTPException(status_code=404, detail="Phone number not registered")
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabaseClient';
 export default function AdminPanel() {
   const [users, setUsers] = useState([]);
   const [villages, setVillages] = useState([]);
+  const [activeTab, setActiveTab] = useState('directory');
   
   // New User Form State
   const [email, setEmail] = useState('');
@@ -105,6 +106,24 @@ export default function AdminPanel() {
       alert('Failed to connect to backend API');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleUpdateStatus = async (userId, newStatus) => {
+    try {
+      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000'}/api/users/${userId}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus })
+      });
+      if (res.ok) {
+        fetchData();
+      } else {
+        alert('Failed to update status');
+      }
+    } catch (e) {
+      console.error(e);
+      alert('API Error');
     }
   };
 
@@ -212,10 +231,25 @@ export default function AdminPanel() {
             <div className="bg-slate-100 p-2 rounded-lg">
               <Users className="h-5 w-5 text-slate-700" />
             </div>
-            <h2 className="text-lg font-semibold text-slate-800">User Directory</h2>
-          </div>
-          <div className="text-sm text-slate-500 bg-slate-50 px-3 py-1 rounded-full border border-slate-200">
-            Total Users: {users.length}
+            <div className="flex space-x-4">
+              <button 
+                onClick={() => setActiveTab('directory')} 
+                className={`text-lg font-semibold ${activeTab === 'directory' ? 'text-slate-800' : 'text-slate-400 hover:text-slate-600'}`}
+              >
+                User Directory
+              </button>
+              <button 
+                onClick={() => setActiveTab('pending')} 
+                className={`text-lg font-semibold flex items-center ${activeTab === 'pending' ? 'text-slate-800' : 'text-slate-400 hover:text-slate-600'}`}
+              >
+                Pending Approvals
+                {users.filter(u => u.status === 'pending').length > 0 && (
+                  <span className="ml-2 bg-red-100 text-red-600 text-xs py-0.5 px-2 rounded-full">
+                    {users.filter(u => u.status === 'pending').length}
+                  </span>
+                )}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -235,9 +269,12 @@ export default function AdminPanel() {
                   <td colSpan="4" className="text-center py-8 text-slate-500">No users found in database.</td>
                 </tr>
               ) : (
-                users.map(u => (
+                users.filter(u => activeTab === 'directory' ? u.status !== 'pending' : u.status === 'pending').map(u => (
                   <tr key={u.id} className="border-b border-slate-100 hover:bg-slate-50/50">
-                    <td className="px-4 py-3 font-medium text-slate-800">{u.full_name}</td>
+                    <td className="px-4 py-3 font-medium text-slate-800">
+                      {u.full_name}
+                      {u.phone_number && <div className="text-xs text-slate-500">{u.phone_number}</div>}
+                    </td>
                     <td className="px-4 py-3">
                       <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium
                         ${u.role === 'Admin' ? 'bg-purple-100 text-purple-800' : 
@@ -257,9 +294,25 @@ export default function AdminPanel() {
                         : u.assigned_district || 'District-Wide'}
                     </td>
                     <td className="px-4 py-3">
-                      <span className="flex items-center text-emerald-600">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span> Active
-                      </span>
+                      {activeTab === 'pending' ? (
+                        <div className="flex space-x-2">
+                          <button onClick={() => handleUpdateStatus(u.id, 'approved')} className="text-xs bg-emerald-100 text-emerald-700 px-2 py-1 rounded hover:bg-emerald-200">
+                            Approve
+                          </button>
+                          <button onClick={() => handleUpdateStatus(u.id, 'rejected')} className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded hover:bg-red-200">
+                            Reject
+                          </button>
+                          {u.id_proof_url && (
+                             <a href={u.id_proof_url} target="_blank" className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded hover:bg-blue-200">
+                               View ID
+                             </a>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="flex items-center text-emerald-600">
+                          <span className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span> Active
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))

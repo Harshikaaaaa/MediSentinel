@@ -17,6 +17,9 @@ CREATE TABLE IF NOT EXISTS users (
     phone_number TEXT,
     village TEXT, -- stores village_id for ASHA
     assigned_district TEXT, -- stores district name for Doctor/Official
+    status TEXT DEFAULT 'approved', -- 'pending', 'approved', 'rejected'
+    id_proof_url TEXT,
+    telegram_chat_id TEXT UNIQUE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
