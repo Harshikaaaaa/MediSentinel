@@ -280,6 +280,27 @@ def asha_register(req: AshRegisterRequest):
     import uuid
     user_id = str(uuid.uuid4())
 
+    import base64
+    
+    id_proof_url_to_save = req.id_proof_url
+    if id_proof_url_to_save.startswith("data:image"):
+        try:
+            header, encoded = id_proof_url_to_save.split(",", 1)
+            file_extension = header.split(";")[0].split("/")[1]
+            file_data = base64.b64decode(encoded)
+            file_name = f"id_proof_{user_id}.{file_extension}"
+            
+            supabase.storage.from_("id-proofs").upload(
+                path=file_name,
+                file=file_data,
+                file_options={"content-type": f"image/{file_extension}"}
+            )
+            id_proof_url_to_save = supabase.storage.from_("id-proofs").get_public_url(file_name)
+        except Exception as e:
+            print("Storage upload failed:", e)
+            # If it fails (e.g. bucket doesn't exist), fallback to just storing base64
+            id_proof_url_to_save = req.id_proof_url
+
     data = {
         "id": user_id,
         "role": "ASHA",
@@ -291,7 +312,7 @@ def asha_register(req: AshRegisterRequest):
         "latitude": req.latitude,
         "longitude": req.longitude,
         "status": "pending",
-        "id_proof_url": req.id_proof_url
+        "id_proof_url": id_proof_url_to_save
     }
 
     try:
