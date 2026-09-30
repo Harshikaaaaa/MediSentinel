@@ -2,9 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
 import { Map as MapIcon, AlertTriangle, Activity } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
+import { useTranslation } from 'react-i18next';
 import 'leaflet/dist/leaflet.css';
 
 export default function Dashboard({ role }) {
+  const { t } = useTranslation();
   const [villages, setVillages] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [activities, setActivities] = useState([]);
@@ -41,6 +43,16 @@ export default function Dashboard({ role }) {
     return 'green';
   };
 
+  const translateSymptom = (symStr) => {
+    if (!symStr) return '';
+    return symStr.split(', ').map(sym => {
+      return sym.split(' - ').map((s, idx) => {
+        const key = s.replace(/\s/g, '_').replace(/\//g, '_').toLowerCase();
+        return idx === 0 ? t(`sym_${key}`, s) : t(`sub_${key}`, s);
+      }).join(' - ');
+    }).join(', ');
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -51,7 +63,7 @@ export default function Dashboard({ role }) {
             <MapIcon className="h-5 w-5 text-blue-700" />
           </div>
           <div>
-            <h2 className="text-lg font-semibold text-slate-800">Disease Heatmap</h2>
+            <h2 className="text-lg font-semibold text-slate-800">{t('heatmap', 'Disease Heatmap')}</h2>
             <p className="text-sm text-slate-500">Real-time symptom clustering and outbreak detection</p>
           </div>
         </div>
@@ -82,7 +94,7 @@ export default function Dashboard({ role }) {
                           {villageAlerts.map(a => (
                             <div key={a.id} className="flex items-center gap-1">
                               <AlertTriangle className="w-3 h-3" />
-                              {a.symptom}: {a.case_count} cases
+                              {translateSymptom(a.symptom)}: {a.case_count} cases
                             </div>
                           ))}
                         </div>
@@ -119,7 +131,7 @@ export default function Dashboard({ role }) {
                 <div key={alert.id} className="bg-red-50/50 border border-red-100 p-4 rounded-xl">
                   <div className="flex justify-between items-start mb-2">
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                      {alert.symptom}
+                      {translateSymptom(alert.symptom)}
                     </span>
                     <span className="text-xs text-slate-500">
                       {new Date(alert.created_at).toLocaleDateString()}
@@ -180,11 +192,14 @@ export default function Dashboard({ role }) {
                       <div className="text-xs text-slate-500">{act.villages?.district}, {act.villages?.state}</div>
                     </td>
                     <td className="px-6 py-4">
-                      {act.age_group} • {act.gender}
+                      {act.age_group === '0-5' ? t('age_0_5', '0-5') : 
+                       act.age_group === '6-14' ? t('age_6_14', '6-14') : 
+                       act.age_group === '15-59' ? t('age_15_59', '15-59') : 
+                       t('age_60_plus', '60+')} • {t(`gender_${act.gender?.toLowerCase()}`, act.gender)}
                     </td>
                     <td className="px-6 py-4">
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700">
-                        {act.symptom}
+                        {translateSymptom(act.symptom)}
                       </span>
                     </td>
                   </tr>

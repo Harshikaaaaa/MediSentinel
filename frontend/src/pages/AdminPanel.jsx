@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Users, UserPlus, Settings, Shield } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
+import { useTranslation } from 'react-i18next';
 
 export default function AdminPanel() {
+  const { t } = useTranslation();
   const [users, setUsers] = useState([]);
   const [villages, setVillages] = useState([]);
   const [activeTab, setActiveTab] = useState('directory');
@@ -88,7 +90,8 @@ export default function AdminPanel() {
           full_name: fullName,
           role,
           village_info: vInfo,
-          assigned_district: assignedDistrict || null
+          assigned_district: assignedDistrict || null,
+          pincode: pincode || null
         }),
       });
 
@@ -140,33 +143,33 @@ export default function AdminPanel() {
           <div className="bg-indigo-100 p-2 rounded-lg">
             <UserPlus className="h-5 w-5 text-indigo-700" />
           </div>
-          <h2 className="text-lg font-semibold text-slate-800">Provision New Account</h2>
+          <h2 className="text-lg font-semibold text-slate-800">{t('provision_account', 'Provision New Account')}</h2>
         </div>
 
         <form onSubmit={handleCreateUser} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">{t('full_name', 'Full Name')}</label>
             <input 
               type="text" required value={fullName} onChange={e => setFullName(e.target.value)}
               className="w-full border-slate-300 rounded-lg shadow-sm py-2 px-3 focus:ring-indigo-500 focus:border-indigo-500"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">{t('email_address', 'Email Address')}</label>
             <input 
               type="email" required value={email} onChange={e => setEmail(e.target.value)}
               className="w-full border-slate-300 rounded-lg shadow-sm py-2 px-3 focus:ring-indigo-500 focus:border-indigo-500"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Temporary Password</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">{t('temp_password', 'Temporary Password')}</label>
             <input 
               type="password" required value={password} onChange={e => setPassword(e.target.value)}
               className="w-full border-slate-300 rounded-lg shadow-sm py-2 px-3 focus:ring-indigo-500 focus:border-indigo-500"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">System Role</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">{t('system_role', 'System Role')}</label>
             <select 
               value={role} onChange={e => setRole(e.target.value)}
               className="w-full border-slate-300 rounded-lg shadow-sm py-2 px-3 focus:ring-indigo-500 focus:border-indigo-500"
@@ -224,7 +227,7 @@ export default function AdminPanel() {
             type="submit" disabled={loading}
             className="w-full mt-4 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg transition-colors"
           >
-            Create Account
+            {t('create_account', 'Create Account')}
           </button>
         </form>
       </div>
@@ -241,13 +244,13 @@ export default function AdminPanel() {
                 onClick={() => setActiveTab('directory')} 
                 className={`text-lg font-semibold ${activeTab === 'directory' ? 'text-slate-800' : 'text-slate-400 hover:text-slate-600'}`}
               >
-                User Directory
+                {t('user_directory', 'User Directory')}
               </button>
               <button 
                 onClick={() => setActiveTab('pending')} 
                 className={`text-lg font-semibold flex items-center ${activeTab === 'pending' ? 'text-slate-800' : 'text-slate-400 hover:text-slate-600'}`}
               >
-                Pending Approvals
+                {t('pending_approvals', 'Pending Approvals')}
                 {users.filter(u => u.status === 'pending').length > 0 && (
                   <span className="ml-2 bg-red-100 text-red-600 text-xs py-0.5 px-2 rounded-full">
                     {users.filter(u => u.status === 'pending').length}
@@ -262,16 +265,16 @@ export default function AdminPanel() {
           <table className="w-full text-sm text-left">
             <thead className="text-xs text-slate-500 uppercase bg-slate-50 sticky top-0">
               <tr>
-                <th className="px-4 py-3 font-medium">Name</th>
-                <th className="px-4 py-3 font-medium">Role</th>
-                <th className="px-4 py-3 font-medium">Assignment</th>
-                <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">{t('full_name', 'Name')}</th>
+                <th className="px-4 py-3 font-medium">{t('role', 'Role')}</th>
+                <th className="px-4 py-3 font-medium">{t('assignment', 'Assignment')}</th>
+                <th className="px-4 py-3 font-medium">{t('status', 'Status')}</th>
               </tr>
             </thead>
             <tbody>
               {users.length === 0 ? (
                 <tr>
-                  <td colSpan="4" className="text-center py-8 text-slate-500">No users found in database.</td>
+                  <td colSpan="4" className="text-center py-8 text-slate-500">{t('no_users_found', 'No users found in database.')}</td>
                 </tr>
               ) : (
                 users.filter(u => activeTab === 'directory' ? u.status !== 'pending' : u.status === 'pending').map(u => (
@@ -309,28 +312,28 @@ export default function AdminPanel() {
                       {activeTab === 'pending' ? (
                         <div className="flex space-x-2">
                           <button onClick={() => handleUpdateStatus(u.id, 'approved')} className="text-xs bg-emerald-100 text-emerald-700 px-2 py-1 rounded hover:bg-emerald-200">
-                            Approve
+                            {t('approve', 'Approve')}
                           </button>
                           <button onClick={() => handleUpdateStatus(u.id, 'rejected')} className="text-xs bg-red-100 text-red-700 px-2 py-1 rounded hover:bg-red-200">
-                            Reject
+                            {t('reject', 'Reject')}
                           </button>
                           {u.id_proof_url && (
                              <a href={u.id_proof_url} target="_blank" className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded hover:bg-blue-200">
-                               View ID
+                               {t('view_id', 'View ID')}
                              </a>
                           )}
                         </div>
                       ) : (
                         <div className="flex items-center justify-between">
                           <span className="flex items-center text-emerald-600">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span> Active
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span> {t('active', 'Active')}
                           </span>
                           <button 
                             onClick={() => handleDeleteUser(u.id)}
                             className="text-xs bg-red-50 text-red-600 hover:bg-red-100 px-2 py-1 rounded transition-colors"
                             title="Delete User"
                           >
-                            Delete
+                            {t('delete', 'Delete')}
                           </button>
                         </div>
                       )}

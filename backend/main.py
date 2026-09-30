@@ -51,6 +51,7 @@ class CreateUserRequest(BaseModel):
     role: str
     village_info: Optional[VillageInfo] = None
     assigned_district: Optional[str] = None
+    pincode: Optional[str] = None
 
 class UpdateUserStatusRequest(BaseModel):
     status: str
@@ -246,6 +247,14 @@ def create_user(req: CreateUserRequest):
                             if len(data) > 0:
                                 lat = float(data[0]["lat"])
                                 lon = float(data[0]["lon"])
+                            elif req.pincode:
+                                q2 = urllib.parse.quote(f"{req.pincode}, India")
+                                req2 = urllib.request.Request(f"https://nominatim.openstreetmap.org/search?q={q2}&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
+                                with urllib.request.urlopen(req2) as response2:
+                                    data2 = json.loads(response2.read().decode())
+                                    if len(data2) > 0:
+                                        lat = float(data2[0]["lat"])
+                                        lon = float(data2[0]["lon"])
                     except Exception:
                         pass
                 
