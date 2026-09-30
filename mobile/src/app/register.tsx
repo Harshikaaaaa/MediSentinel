@@ -222,7 +222,7 @@ export default function RegisterScreen() {
               />
             </View>
           )}
-        </View
+        </View>
 
         <TouchableOpacity style={styles.imageButton} onPress={pickImage}>
           <Text style={styles.imageButtonText}>
