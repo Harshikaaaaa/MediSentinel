@@ -9,5 +9,3 @@ export default {
   },
   plugins: [],
 }
-
-// Updated by Harshika
