@@ -145,12 +145,35 @@ def get_recent_activity():
         data = supabase.table("symptom_reports") \
             .select("id, symptom, severity, age_group, gender, created_at, users(full_name, role), villages(name, district, state)") \
             .order("created_at", desc=True) \
-            .limit(15) \
+            .limit(9) \
             .execute()
         return {"status": "success", "data": data.data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+
+@app.get("/api/reports")
+def get_all_reports():
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+    try:
+        data = supabase.table("symptom_reports") \
+            .select("id, symptom, severity, age_group, gender, created_at, reported_via, users(full_name, role), villages(name, district, state)") \
+            .order("created_at", desc=True) \
+            .execute()
+        return {"status": "success", "data": data.data}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.delete("/api/reports/{report_id}")
+def delete_report(report_id: int):
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+    try:
+        supabase.table("symptom_reports").delete().eq("id", report_id).execute()
+        return {"status": "success"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/api/users")
 def get_users():

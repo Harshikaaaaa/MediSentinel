@@ -7,6 +7,7 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import AshaForm from './pages/AshaForm';
 import AdminPanel from './pages/AdminPanel';
+import SymptomHistory from './pages/SymptomHistory';
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -66,6 +67,10 @@ export default function App() {
           
           <Route path="/dashboard" element={
             ['Doctor', 'Official', 'Admin'].includes(role) ? <Dashboard role={role} /> : <Navigate to="/" replace />
+          } />
+
+          <Route path="/symptom-history" element={
+            ['Doctor', 'Official', 'Admin'].includes(role) ? <SymptomHistory role={role} /> : <Navigate to="/" replace />
           } />
           
           <Route path="/asha" element={

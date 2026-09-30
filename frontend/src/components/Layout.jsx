@@ -1,7 +1,7 @@
 import React from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Activity, LogOut, Globe, User, Map as MapIcon, FileText, Settings } from 'lucide-react';
+import { Activity, LogOut, Globe, User, Map as MapIcon, FileText, Settings, List } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 
 export default function Layout({ session, role }) {
@@ -49,6 +49,7 @@ export default function Layout({ session, role }) {
               
               <div className="hidden md:flex space-x-2">
                 <NavItem to="/dashboard" icon={MapIcon} label="Dashboard" show={['Doctor', 'Official', 'Admin'].includes(role)} />
+                <NavItem to="/symptom-history" icon={List} label="Symptom History" show={['Doctor', 'Official', 'Admin'].includes(role)} />
                 <NavItem to="/asha" icon={FileText} label="Report Symptoms" show={['ASHA', 'Admin'].includes(role)} />
                 <NavItem to="/admin" icon={Settings} label="Admin Panel" show={role === 'Admin'} />
               </div>
