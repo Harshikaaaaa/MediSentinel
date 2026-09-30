@@ -3,14 +3,66 @@ import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView,
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 
+import * as Location from 'expo-location';
+
 export default function RegisterScreen() {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [pincode, setPincode] = useState('');
   const [village, setVillage] = useState('');
+  const [latitude, setLatitude] = useState(null);
+  const [longitude, setLongitude] = useState(null);
   const [idProof, setIdProof] = useState(null);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+
+  const fetchLocation = async () => {
+    setLoading(true);
+    try {
+      let { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission to access location was denied');
+        setLoading(false);
+        return;
+      }
+
+      let location = await Location.getCurrentPositionAsync({});
+      setLatitude(location.coords.latitude);
+      setLongitude(location.coords.longitude);
+
+      // Reverse geocoding to get pincode
+      let reverseGeocode = await Location.reverseGeocodeAsync({
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude
+      });
+
+      if (reverseGeocode && reverseGeocode.length > 0) {
+        const loc = reverseGeocode[0];
+        if (loc.postalCode) setPincode(loc.postalCode);
+        if (loc.city || loc.region) setVillage(`${loc.city || ''} ${loc.region || ''}`.trim());
+      }
+    } catch (error) {
+      Alert.alert('Error fetching location', error.message);
+    }
+    setLoading(false);
+  };
+
+  const fetchPincodeDetails = async (pin) => {
+    setPincode(pin);
+    if (pin.length === 6) {
+      try {
+        const res = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
+        const data = await res.json();
+        if (data && data[0] && data[0].Status === "Success") {
+          const postOffice = data[0].PostOffice[0];
+          setVillage(`${postOffice.Name}, ${postOffice.District}, ${postOffice.State}`);
+        }
+      } catch (err) {
+        console.log("Pincode fetch error", err);
+      }
+    }
+  };
 
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -54,6 +106,9 @@ export default function RegisterScreen() {
           phone_number: phone,
           password: password,
           village: village,
+          pincode: pincode,
+          latitude: latitude,
+          longitude: longitude,
           id_proof_url: idProofUrl,
         }),
       });
@@ -106,12 +161,20 @@ export default function RegisterScreen() {
           onChangeText={setPassword}
           secureTextEntry
         />
-        <TextInput
-          style={styles.input}
-          placeholder="Village / Pincode"
-          value={village}
-          onChangeText={setVillage}
-        />
+        <View style={styles.locationRow}>
+          <TextInput
+            style={[styles.input, { flex: 1, marginBottom: 0 }]}
+            placeholder="Enter Pincode"
+            value={pincode}
+            onChangeText={fetchPincodeDetails}
+            keyboardType="numeric"
+            maxLength={6}
+          />
+          <TouchableOpacity style={styles.gpsButton} onPress={fetchLocation} disabled={loading}>
+            <Text style={styles.gpsButtonText}>📍 GPS</Text>
+          </TouchableOpacity>
+        </View>
+        {village ? <Text style={styles.locationText}>Location: {village}</Text> : null}
 
         <TouchableOpacity style={styles.imageButton} onPress={pickImage}>
           <Text style={styles.imageButtonText}>
@@ -204,6 +267,29 @@ const styles = StyleSheet.create({
   linkText: {
     color: '#3B82F6',
     fontSize: 14,
+    fontWeight: '500',
+  },
+  locationRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 8,
+  },
+  gpsButton: {
+    backgroundColor: '#E5E7EB',
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+  },
+  gpsButtonText: {
+    color: '#374151',
+    fontWeight: '600',
+  },
+  locationText: {
+    color: '#059669',
+    fontSize: 14,
+    marginBottom: 16,
     fontWeight: '500',
   },
 });

@@ -32,6 +32,9 @@ export default function AshaForm() {
   const [selectedPlaceName, setSelectedPlaceName] = useState('');
   const [fetchingPincode, setFetchingPincode] = useState(false);
 
+  const [latitude, setLatitude] = useState(null);
+  const [longitude, setLongitude] = useState(null);
+
   // Form state
   const [ageGroup, setAgeGroup] = useState('0-5');
   const [gender, setGender] = useState('Male');
@@ -69,6 +72,35 @@ export default function AshaForm() {
     }
   };
 
+  const handleGpsLocation = () => {
+    if (!navigator.geolocation) {
+      setErrorMsg('Geolocation is not supported by your browser');
+      return;
+    }
+    setFetchingPincode(true);
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const lat = position.coords.latitude;
+        const lon = position.coords.longitude;
+        setLatitude(lat);
+        setLongitude(lon);
+        try {
+          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`);
+          const data = await res.json();
+          if (data && data.address && data.address.postcode) {
+             setPincode(data.address.postcode);
+             // We can also trigger the pincode search
+          }
+        } catch(e) {}
+        setFetchingPincode(false);
+      },
+      () => {
+        setErrorMsg('Unable to retrieve your location');
+        setFetchingPincode(false);
+      }
+    );
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
@@ -89,6 +121,9 @@ export default function AshaForm() {
       age_group: ageGroup,
       gender: gender,
       symptom: symptomsList.join(', ') || `${currentMajor} - ${currentSub}`, // fallback if they didn't explicitly add but clicked submit
+      pincode: pincode,
+      latitude: latitude,
+      longitude: longitude,
       reported_via: "Web",
       reporter_id: user?.id
     };
@@ -171,6 +206,12 @@ export default function AshaForm() {
                   >
                     {fetchingPincode ? '...' : t('search', 'Search')}
                   </button>
+                  <button 
+                    type="button" onClick={handleGpsLocation} disabled={fetchingPincode}
+                    className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-4 rounded-lg font-medium transition-colors flex items-center"
+                  >
+                    📍 {t('gps', 'GPS')}
+                  </button
                 </div>
 
                 {places.length > 0 && (

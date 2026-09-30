@@ -263,7 +263,10 @@ class AshRegisterRequest(BaseModel):
     full_name: str
     phone_number: str
     password: str
-    village: str
+    village: Optional[str] = None
+    pincode: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     id_proof_url: str
 
 @app.post("/api/asha/register")
@@ -284,6 +287,9 @@ def asha_register(req: AshRegisterRequest):
         "phone_number": phone,
         "password": req.password,
         "village": req.village,
+        "pincode": req.pincode,
+        "latitude": req.latitude,
+        "longitude": req.longitude,
         "status": "pending",
         "id_proof_url": req.id_proof_url
     }
@@ -318,16 +324,37 @@ def asha_login(req: AshaLoginRequest):
 
 class AshaReportRequest(BaseModel):
     reporter_id: str
-    village_id: int
+    village_id: Optional[int] = None
     age_group: str
     gender: str
     symptom: str
+    pincode: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
 
 @app.post("/api/asha/report")
 def asha_report(req: AshaReportRequest):
+    vid = req.village_id
+    if vid:
+        # Ensure village exists to prevent foreign key errors
+        v_res = supabase.table('villages').select('id').eq('id', vid).execute()
+        if not v_res.data:
+            supabase.table('villages').insert({
+                "id": vid,
+                "name": f"Area {vid}",
+                "district": "Unknown",
+                "state": "Unknown",
+                "latitude": req.latitude or 20.5937,
+                "longitude": req.longitude or 78.9629,
+                "population": 1000
+            }).execute()
+
     data = {
         "reporter_id": req.reporter_id,
-        "village_id": req.village_id,
+        "village_id": vid,
+        "pincode": req.pincode,
+        "latitude": req.latitude,
+        "longitude": req.longitude,
         "age_group": req.age_group,
         "gender": req.gender,
         "symptom": req.symptom,

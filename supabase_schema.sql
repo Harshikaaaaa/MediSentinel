@@ -9,13 +9,17 @@ EXCEPTION
         ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'Admin';
 END $$;
 
--- 2. Create Users table (extends auth.users)
+-- 2. Create Users table (extends auth.users but can also hold standalone ASHA users)
 CREATE TABLE IF NOT EXISTS users (
-    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     role user_role NOT NULL,
     full_name TEXT NOT NULL,
     phone_number TEXT,
+    password TEXT,
     village TEXT, -- stores village_id for ASHA
+    pincode TEXT,
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
     assigned_district TEXT, -- stores district name for Doctor/Official
     status TEXT DEFAULT 'approved', -- 'pending', 'approved', 'rejected'
     id_proof_url TEXT,
@@ -44,6 +48,9 @@ CREATE TABLE IF NOT EXISTS symptom_reports (
     gender TEXT NOT NULL, -- 'Male', 'Female', 'Other'
     symptom TEXT NOT NULL,
     severity TEXT, -- 'Mild', 'Moderate', 'Severe'
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    pincode TEXT,
     reported_via TEXT NOT NULL, -- 'Web', 'Telegram'
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );

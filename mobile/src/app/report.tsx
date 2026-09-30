@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Location from 'expo-location';
 
 const SYMPTOMS = [
   'Fever', 'Cough', 'Shortness of breath', 
@@ -50,8 +51,23 @@ export default function ReportScreen() {
     }
 
     setLoading(true);
-
     const symptomString = selectedSymptoms.join(', ');
+
+    let lat = user.latitude;
+    let lng = user.longitude;
+    let pin = user.pincode;
+
+    try {
+      let { status } = await Location.requestForegroundPermissionsAsync();
+      if (status === 'granted') {
+        let loc = await Location.getCurrentPositionAsync({});
+        lat = loc.coords.latitude;
+        lng = loc.coords.longitude;
+      }
+    } catch (e) {
+      console.log('Could not get live location, using registered location');
+    }
+
 
     try {
       const response = await fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL}/api/asha/report`, {
@@ -65,6 +81,9 @@ export default function ReportScreen() {
           age_group: ageGroup,
           gender: gender,
           symptom: symptomString,
+          pincode: pin,
+          latitude: lat,
+          longitude: lng,
         }),
       });
 
