@@ -2,7 +2,7 @@ import os
 import asyncio
 import httpx
 import logging
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup, KeyboardButton, ReplyKeyboardRemove
 from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes, ConversationHandler
 from dotenv import load_dotenv
 
@@ -13,7 +13,7 @@ logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s
 TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 BACKEND_URL = os.getenv("BACKEND_URL", "http://127.0.0.1:8000")
 
-LANGUAGE, PINCODE, VILLAGE, AGE_GROUP, GENDER, MAJOR_SYMPTOM, SUB_SYMPTOM, ADD_ANOTHER = range(8)
+AUTH, LANGUAGE, PINCODE, VILLAGE, AGE_GROUP, GENDER, MAJOR_SYMPTOM, SUB_SYMPTOM, ADD_ANOTHER = range(9)
 
 LANGUAGES = {
     "English": {
@@ -84,13 +84,59 @@ def build_inline_keyboard(options, columns=2):
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     context.user_data.clear()
+    chat_id = str(update.effective_chat.id)
     
-    langs = ["English", "हिन्दी", "தமிழ்", "తెలుగు"]
-    reply_markup = build_inline_keyboard(langs, columns=2)
+    try:
+        async with httpx.AsyncClient() as client:
+            resp = await client.get(f"{BACKEND_URL}/api/telegram/auth/{chat_id}")
+            if resp.status_code == 200 and resp.json().get("authenticated"):
+                context.user_data["user"] = resp.json().get("user")
+                return await show_language_options(update, context)
+    except Exception as e:
+        logging.error(f"Auth check error: {e}")
+        
+    keyboard = [[KeyboardButton("Share Contact", request_contact=True)]]
+    reply_markup = ReplyKeyboardMarkup(keyboard, one_time_keyboard=True, resize_keyboard=True)
     await update.message.reply_text(
-        'Please select your language / कृपया अपनी भाषा चुनें / உங்கள் மொழியைத் தேர்ந்தெடுக்கவும் / దయచేసి మీ భాషను ఎంచుకోండి:',
+        "For security, only registered ASHA workers can use this bot.\n\nPlease click 'Share Contact' below to verify your phone number.",
         reply_markup=reply_markup
     )
+    return AUTH
+
+async def contact_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    contact = update.message.contact
+    if not contact or contact.user_id != update.message.from_user.id:
+        await update.message.reply_text("Security check failed. You can only share your own contact.")
+        return AUTH
+        
+    chat_id = str(update.effective_chat.id)
+    try:
+        async with httpx.AsyncClient() as client:
+            resp = await client.post(f"{BACKEND_URL}/api/telegram/auth", json={"chat_id": chat_id, "phone_number": contact.phone_number})
+            if resp.status_code == 200:
+                data = resp.json()
+                context.user_data["user"] = data.get("user")
+                await update.message.reply_text("Authentication successful!", reply_markup=ReplyKeyboardRemove())
+                return await show_language_options(update, context)
+            elif resp.status_code == 403:
+                await update.message.reply_text("Your account is currently Pending Approval or Rejected.", reply_markup=ReplyKeyboardRemove())
+                return ConversationHandler.END
+            else:
+                await update.message.reply_text("This phone number is not registered in our system.", reply_markup=ReplyKeyboardRemove())
+                return ConversationHandler.END
+    except Exception as e:
+        logging.error(f"Auth link error: {e}")
+        await update.message.reply_text("Server error occurred.", reply_markup=ReplyKeyboardRemove())
+        return ConversationHandler.END
+
+async def show_language_options(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    langs = ["English", "हिन्दी", "தமிழ்", "తెలుగు"]
+    reply_markup = build_inline_keyboard(langs, columns=2)
+    msg = 'Please select your language / कृपया अपनी भाषा चुनें / உங்கள் மொழியைத் தேர்ந்தெடுக்கவும் / దయచేసి మీ భాషను ఎంచుకోండి:'
+    if update.message:
+        await update.message.reply_text(msg, reply_markup=reply_markup)
+    else:
+        await update.callback_query.message.reply_text(msg, reply_markup=reply_markup)
     return LANGUAGE
 
 
@@ -237,7 +283,8 @@ async def add_another_callback(update: Update, context: ContextTypes.DEFAULT_TYP
         "age_group": context.user_data['age_group'],
         "gender": context.user_data['gender'],
         "symptom": all_symptoms,
-        "reported_via": "Telegram"
+        "reported_via": "Telegram",
+        "reporter_id": context.user_data.get("user", {}).get("id")
     }
     
     try:
@@ -274,6 +321,7 @@ def main() -> None:
     conv_handler = ConversationHandler(
         entry_points=[CommandHandler('start', start)],
         states={
+            AUTH: [MessageHandler(filters.CONTACT, contact_handler)],
             LANGUAGE: [CallbackQueryHandler(language_callback)],
             PINCODE: [MessageHandler(filters.TEXT & ~filters.COMMAND, pincode_message)],
             VILLAGE: [CallbackQueryHandler(village_callback)],
