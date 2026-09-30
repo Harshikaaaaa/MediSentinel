@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { FileText, Trash2, Search, Filter } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 export default function SymptomHistory({ role }) {
+  const { t } = useTranslation();
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filterRegion, setFilterRegion] = useState('All');
@@ -50,6 +52,16 @@ export default function SymptomHistory({ role }) {
     return 'Other';
   };
 
+  const translateSymptom = (symStr) => {
+    if (!symStr) return '';
+    return symStr.split(', ').map(sym => {
+      return sym.split(' - ').map((s, idx) => {
+        const key = s.replace(/\s/g, '_').replace(/\//g, '_').toLowerCase();
+        return idx === 0 ? t(`sym_${key}`, s) : t(`sub_${key}`, s);
+      }).join(' - ');
+    }).join(', ');
+  };
+
   const filteredReports = reports.filter(r => {
     const regionMatch = filterRegion === 'All' || getRegion(r.villages?.state) === filterRegion;
     const roleMatch = filterRole === 'All' || r.users?.role === filterRole;
@@ -61,8 +73,8 @@ export default function SymptomHistory({ role }) {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">Symptom History</h1>
-          <p className="text-slate-500">View and manage all reported symptoms across the network.</p>
+          <h1 className="text-2xl font-bold text-slate-800">{t('symptom_history', 'Symptom History')}</h1>
+          <p className="text-slate-500">{t('view_manage_symptoms', 'View and manage all reported symptoms across the network.')}</p>
         </div>
       </div>
 
@@ -100,12 +112,12 @@ export default function SymptomHistory({ role }) {
           <table className="w-full text-sm text-left">
             <thead className="text-xs text-slate-500 uppercase bg-slate-50">
               <tr>
-                <th className="px-6 py-4 font-medium">Date</th>
-                <th className="px-6 py-4 font-medium">Reporter</th>
-                <th className="px-6 py-4 font-medium">Location & Region</th>
-                <th className="px-6 py-4 font-medium">Patient Details</th>
-                <th className="px-6 py-4 font-medium">Symptom</th>
-                {role === 'Admin' && <th className="px-6 py-4 font-medium text-right">Actions</th>}
+                <th className="px-6 py-4 font-medium">{t('date', 'Date')}</th>
+                <th className="px-6 py-4 font-medium">{t('reporter', 'Reporter')}</th>
+                <th className="px-6 py-4 font-medium">{t('location_region', 'Location & Region')}</th>
+                <th className="px-6 py-4 font-medium">{t('patient_details', 'Patient Details')}</th>
+                <th className="px-6 py-4 font-medium">{t('symptom_col', 'Symptom')}</th>
+                {role === 'Admin' && <th className="px-6 py-4 font-medium text-right">{t('actions', 'Actions')}</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -118,23 +130,28 @@ export default function SymptomHistory({ role }) {
                   <tr key={act.id} className="hover:bg-slate-50/50 transition-colors">
                     <td className="px-6 py-4 whitespace-nowrap">{new Date(act.created_at).toLocaleString()}</td>
                     <td className="px-6 py-4">
-                      <div className="font-medium text-slate-800">{act.users?.full_name || 'Deleted User'}</div>
-                      <div className="text-xs text-slate-500">{act.users?.role || 'Unknown'} via {act.reported_via}</div>
+                      <div className="font-medium text-slate-800">{act.users?.full_name || t('deleted_user', 'Deleted User')}</div>
+                      <div className="text-xs text-slate-500">{act.users?.role || t('unknown', 'Unknown')} {t('via', 'via')} {act.reported_via}</div>
                     </td>
                     <td className="px-6 py-4">
-                      <div className="font-medium text-slate-800">{act.villages?.name || 'Unknown'}</div>
+                      <div className="font-medium text-slate-800">{act.villages?.name || t('unknown', 'Unknown')}</div>
                       <div className="text-xs text-slate-500">{act.villages?.district}, {act.villages?.state}</div>
                       <span className="inline-block mt-1 text-[10px] font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
                         {getRegion(act.villages?.state)}
                       </span>
                     </td>
                     <td className="px-6 py-4">
-                      <div className="font-medium text-slate-800">{act.age_group}</div>
-                      <div className="text-xs text-slate-500">{act.gender}</div>
+                      <div className="font-medium text-slate-800">
+                        {act.age_group === '0-5' ? t('age_0_5', '0-5') : 
+                         act.age_group === '6-14' ? t('age_6_14', '6-14') : 
+                         act.age_group === '15-59' ? t('age_15_59', '15-59') : 
+                         t('age_60_plus', '60+')}
+                      </div>
+                      <div className="text-xs text-slate-500">{t(`gender_${act.gender?.toLowerCase()}`, act.gender)}</div>
                     </td>
                     <td className="px-6 py-4">
                       <div className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-red-50 text-red-700 border border-red-100">
-                        {act.symptom}
+                        {translateSymptom(act.symptom)}
                       </div>
                       {act.severity && (
                         <div className="text-xs text-slate-500 mt-1 capitalize">{act.severity} severity</div>

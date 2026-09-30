@@ -64,7 +64,7 @@ export default function Dashboard({ role }) {
           </div>
           <div>
             <h2 className="text-lg font-semibold text-slate-800">{t('heatmap', 'Disease Heatmap')}</h2>
-            <p className="text-sm text-slate-500">Real-time symptom clustering and outbreak detection</p>
+            <p className="text-sm text-slate-500">{t('realtime_clustering', 'Real-time symptom clustering and outbreak detection')}</p>
           </div>
         </div>
         <div className="h-[600px] w-full z-0 bg-slate-100 relative">
@@ -99,7 +99,7 @@ export default function Dashboard({ role }) {
                           ))}
                         </div>
                       ) : (
-                        <div className="text-sm text-emerald-600 font-medium">No active alerts</div>
+                        <div className="text-sm text-emerald-600 font-medium">{t('no_active_alerts', 'No active alerts')}</div>
                       )}
                     </div>
                   </Popup>
@@ -116,13 +116,13 @@ export default function Dashboard({ role }) {
           <div className="bg-red-100 p-2 rounded-lg">
             <AlertTriangle className="h-5 w-5 text-red-700" />
           </div>
-          <h2 className="text-lg font-semibold text-slate-800">Active Alerts ({alerts.length})</h2>
+          <h2 className="text-lg font-semibold text-slate-800">{t('active_alerts', 'Active Alerts')} ({alerts.length})</h2>
         </div>
         
         <div className="flex-1 overflow-y-auto pr-2 space-y-4">
           {alerts.length === 0 ? (
             <div className="text-center text-slate-500 py-10">
-              No active outbreaks detected.
+              {t('no_active_outbreaks', 'No active outbreaks detected.')}
             </div>
           ) : (
             alerts.map(alert => {
@@ -137,13 +137,13 @@ export default function Dashboard({ role }) {
                       {new Date(alert.created_at).toLocaleDateString()}
                     </span>
                   </div>
-                  <h3 className="font-semibold text-slate-800">{v?.name || 'Unknown Village'}</h3>
+                  <h3 className="font-semibold text-slate-800">{v?.name || t('unknown_village', 'Unknown Village')}</h3>
                   <p className="text-sm text-slate-600 mt-1">
-                    Threshold breached: <strong>{alert.case_count} cases</strong> reported in 7 days.
+                    {t('threshold_breached', 'Threshold breached')}: <strong>{alert.case_count} {t('cases', 'cases')}</strong> {t('cases_reported_7_days', 'reported in 7 days')}.
                   </p>
                   {['Doctor', 'Admin'].includes(role) && (
                     <button className="mt-3 text-sm text-blue-600 font-medium hover:text-blue-800 transition-colors">
-                      Acknowledge &rarr;
+                      {t('acknowledge', 'Acknowledge')} &rarr;
                     </button>
                   )}
                 </div>
@@ -161,34 +161,34 @@ export default function Dashboard({ role }) {
             <Activity className="h-5 w-5 text-purple-700" />
           </div>
           <div>
-            <h2 className="text-lg font-semibold text-slate-800">Recent Activity Log</h2>
-            <p className="text-sm text-slate-500">Latest symptoms reported across the network</p>
+            <h2 className="text-lg font-semibold text-slate-800">{t('recent_activity_log', 'Recent Activity Log')}</h2>
+            <p className="text-sm text-slate-500">{t('latest_symptoms_network', 'Latest symptoms reported across the network')}</p>
           </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm text-slate-600">
             <thead className="bg-slate-50/50 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-6 py-4 font-medium">Time</th>
-                <th className="px-6 py-4 font-medium">Reporter</th>
-                <th className="px-6 py-4 font-medium">Location</th>
-                <th className="px-6 py-4 font-medium">Patient</th>
-                <th className="px-6 py-4 font-medium">Symptom</th>
+                <th className="px-6 py-4 font-medium">{t('time', 'Time')}</th>
+                <th className="px-6 py-4 font-medium">{t('reporter', 'Reporter')}</th>
+                <th className="px-6 py-4 font-medium">{t('location', 'Location')}</th>
+                <th className="px-6 py-4 font-medium">{t('patient', 'Patient')}</th>
+                <th className="px-6 py-4 font-medium">{t('symptom_col', 'Symptom')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {activities.length === 0 ? (
-                <tr><td colSpan="5" className="px-6 py-8 text-center text-slate-500">No recent activity found.</td></tr>
+                <tr><td colSpan="5" className="px-6 py-8 text-center text-slate-500">{t('no_recent_activity', 'No recent activity found.')}</td></tr>
               ) : (
                 activities.map(act => (
                   <tr key={act.id} className="hover:bg-slate-50/50 transition-colors">
                     <td className="px-6 py-4 whitespace-nowrap">{new Date(act.created_at).toLocaleString()}</td>
                     <td className="px-6 py-4">
-                      <div className="font-medium text-slate-800">{act.users?.full_name || 'Deleted User'}</div>
-                      <div className="text-xs text-slate-500">{act.users?.role || 'Deleted Account'}</div>
+                      <div className="font-medium text-slate-800">{act.users?.full_name || t('deleted_user', 'Deleted User')}</div>
+                      <div className="text-xs text-slate-500">{act.users?.role || t('deleted_account', 'Deleted Account')}</div>
                     </td>
                     <td className="px-6 py-4">
-                      <div className="font-medium text-slate-800">{act.villages?.name || 'Unknown'}</div>
+                      <div className="font-medium text-slate-800">{act.villages?.name || t('unknown', 'Unknown')}</div>
                       <div className="text-xs text-slate-500">{act.villages?.district}, {act.villages?.state}</div>
                     </td>
                     <td className="px-6 py-4">

@@ -5,9 +5,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 
 const SYMPTOMS = [
-  'Fever', 'Cough', 'Shortness of breath', 
-  'Diarrhea', 'Vomiting', 'Rash',
-  'Headache', 'Body ache', 'Loss of taste or smell'
+  'Fever', 'Cough', 'Breathing Difficulty', 
+  'Diarrhea', 'Muscle Pain', 'Rash',
+  'Headache', 'Fatigue', 'Loss of Taste/Smell'
 ];
 
 export default function ReportScreen() {

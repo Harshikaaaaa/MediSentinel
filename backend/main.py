@@ -206,7 +206,8 @@ def get_users():
         raise HTTPException(status_code=500, detail="Database not configured")
         
     try:
-        data = supabase.table("users").select("*").execute()
+        # Don't return users that have been marked as deleted for the main directory
+        data = supabase.table("users").select("*").neq("status", "deleted").execute()
         return {"status": "success", "data": data.data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -300,11 +301,13 @@ def delete_user(user_id: str):
     if not supabase:
         raise HTTPException(status_code=500, detail="Database not configured")
     try:
-        # 1. Nullify symptom_reports for this user (in case ON DELETE SET NULL isn't in schema)
-        supabase.table("symptom_reports").update({"reporter_id": None}).eq("reporter_id", user_id).execute()
-        # 2. Delete from users table
-        supabase.table("users").delete().eq("id", user_id).execute()
-        # 3. Delete from Auth (this completely removes them)
+        user_data = supabase.table("users").select("full_name").eq("id", user_id).execute()
+        if user_data.data:
+            old_name = user_data.data[0]["full_name"]
+            new_name = f"{old_name}-deleted"
+            # Keep the user in the database, but mark as deleted and rename
+            supabase.table("users").update({"full_name": new_name, "status": "deleted"}).eq("id", user_id).execute()
+        # Delete from Auth (this completely removes them from logging in)
         supabase.auth.admin.delete_user(user_id)
         return {"status": "success"}
     except Exception as e:
