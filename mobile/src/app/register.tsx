@@ -11,6 +11,7 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [pincode, setPincode] = useState('');
   const [village, setVillage] = useState('');
+  const [places, setPlaces] = useState([]);
   const [latitude, setLatitude] = useState(null);
   const [longitude, setLongitude] = useState(null);
   const [idProof, setIdProof] = useState(null);
@@ -55,8 +56,15 @@ export default function RegisterScreen() {
         const res = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
         const data = await res.json();
         if (data && data[0] && data[0].Status === "Success") {
-          const postOffice = data[0].PostOffice[0];
-          setVillage(`${postOffice.Name}, ${postOffice.District}, ${postOffice.State}`);
+          const postOffices = data[0].PostOffice;
+          setPlaces(postOffices);
+          if (postOffices.length === 1) {
+            setVillage(`${postOffices[0].Name}, ${postOffices[0].District}, ${postOffices[0].State}`);
+          } else {
+             setVillage(''); // Let user pick from dropdown
+          }
+        } else {
+          setPlaces([]);
         }
       } catch (err) {
         console.log("Pincode fetch error", err);
@@ -174,7 +182,32 @@ export default function RegisterScreen() {
             <Text style={styles.gpsButtonText}>📍 GPS</Text>
           </TouchableOpacity>
         </View>
-        {village ? <Text style={styles.locationText}>Location: {village}</Text> : null}
+        
+        {places.length > 1 && !village && (
+          <View style={styles.pickerContainer}>
+            <Text style={styles.pickerLabel}>Select Locality:</Text>
+            {places.map((place, index) => (
+              <TouchableOpacity 
+                key={index} 
+                style={styles.pickerItem}
+                onPress={() => setVillage(`${place.Name}, ${place.District}, ${place.State}`)}
+              >
+                <Text>{place.Name}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {places.length === 0 && pincode.length === 6 && !village && (
+          <TextInput
+            style={styles.input}
+            placeholder="Manually enter Locality/Village"
+            value={village}
+            onChangeText={setVillage}
+          />
+        )}
+
+        {village ? <Text style={styles.locationText}>Selected: {village}</Text> : null}
 
         <TouchableOpacity style={styles.imageButton} onPress={pickImage}>
           <Text style={styles.imageButtonText}>
@@ -291,5 +324,23 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginBottom: 16,
     fontWeight: '500',
+  },
+  pickerContainer: {
+    marginBottom: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+  },
+  pickerLabel: {
+    fontWeight: 'bold',
+    marginBottom: 8,
+    color: '#374151',
+  },
+  pickerItem: {
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
   },
 });

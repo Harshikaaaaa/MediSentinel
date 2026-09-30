@@ -211,7 +211,7 @@ export default function AshaForm() {
                     className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-4 rounded-lg font-medium transition-colors flex items-center"
                   >
                     📍 {t('gps', 'GPS')}
-                  </button
+                  </button>
                 </div>
 
                 {places.length > 0 && (

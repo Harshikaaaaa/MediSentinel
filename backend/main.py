@@ -335,8 +335,30 @@ class AshaReportRequest(BaseModel):
 @app.post("/api/asha/report")
 def asha_report(req: AshaReportRequest):
     vid = req.village_id
-    if vid:
-        # Ensure village exists to prevent foreign key errors
+    if not vid:
+        # Resolve village from user's registered locality if not provided
+        user_res = supabase.table('users').select('village, pincode, latitude, longitude').eq('id', req.reporter_id).execute()
+        if user_res.data:
+            user_data = user_res.data[0]
+            village_name = user_data.get('village') or 'Unknown Location'
+            pincode = req.pincode or user_data.get('pincode') or 'Unknown'
+            
+            # Check if this village already exists
+            v_res = supabase.table('villages').select('id').eq('name', village_name).execute()
+            if v_res.data:
+                vid = v_res.data[0]['id']
+            else:
+                new_v = supabase.table('villages').insert({
+                    "name": village_name,
+                    "district": pincode,
+                    "state": "Unknown",
+                    "latitude": req.latitude or user_data.get('latitude') or 20.5937,
+                    "longitude": req.longitude or user_data.get('longitude') or 78.9629,
+                    "population": 1000
+                }).execute()
+                vid = new_v.data[0]['id']
+    else:
+        # Ensure village exists if ID was provided directly
         v_res = supabase.table('villages').select('id').eq('id', vid).execute()
         if not v_res.data:
             supabase.table('villages').insert({
