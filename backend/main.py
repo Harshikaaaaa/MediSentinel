@@ -259,4 +259,84 @@ def link_telegram_auth(req: TelegramAuthRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+class AshRegisterRequest(BaseModel):
+    full_name: str
+    phone_number: str
+    password: str
+    village: str
+    id_proof_url: str
+
+@app.post("/api/asha/register")
+def asha_register(req: AshRegisterRequest):
+    phone = req.phone_number.strip()
+    if len(phone) == 10 and phone.isdigit():
+        phone = f"+91 {phone[:5]} {phone[5:]}"
+    elif len(phone) == 12 and phone.startswith("91"):
+         phone = f"+91 {phone[2:7]} {phone[7:]}"
+
+    import uuid
+    user_id = str(uuid.uuid4())
+
+    data = {
+        "id": user_id,
+        "role": "ASHA",
+        "full_name": req.full_name,
+        "phone_number": phone,
+        "password": req.password,
+        "village": req.village,
+        "status": "pending",
+        "id_proof_url": req.id_proof_url
+    }
+
+    try:
+        res = supabase.table('users').insert(data).execute()
+        return {"status": "success", "user": res.data[0]}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+class AshaLoginRequest(BaseModel):
+    phone_number: str
+    password: str
+
+@app.post("/api/asha/login")
+def asha_login(req: AshaLoginRequest):
+    phone = req.phone_number.strip()
+    if len(phone) == 10 and phone.isdigit():
+        phone = f"+91 {phone[:5]} {phone[5:]}"
+    elif len(phone) == 12 and phone.startswith("91"):
+         phone = f"+91 {phone[2:7]} {phone[7:]}"
+        
+    res = supabase.table('users').select('*').eq('phone_number', phone).eq('password', req.password).execute()
+    if not res.data:
+        raise HTTPException(status_code=401, detail="Invalid phone number or password")
+        
+    user = res.data[0]
+    if user.get("status") != "approved":
+        raise HTTPException(status_code=403, detail=f"Account is {user.get('status')}. Pending admin approval.")
+        
+    return {"status": "success", "user": user}
+
+class AshaReportRequest(BaseModel):
+    reporter_id: str
+    village_id: int
+    age_group: str
+    gender: str
+    symptom: str
+
+@app.post("/api/asha/report")
+def asha_report(req: AshaReportRequest):
+    data = {
+        "reporter_id": req.reporter_id,
+        "village_id": req.village_id,
+        "age_group": req.age_group,
+        "gender": req.gender,
+        "symptom": req.symptom,
+        "reported_via": "Mobile App"
+    }
+    try:
+        res = supabase.table('symptom_reports').insert(data).execute()
+        return {"status": "success", "report": res.data[0]}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
 # Updated by Harshika
