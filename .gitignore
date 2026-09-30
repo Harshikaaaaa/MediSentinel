@@ -7,3 +7,4 @@ node_modules/
 
 # Note: .env files are purposely NOT ignored in this project 
 # to allow non-technical teammates to run it easily via GitHub.
+/backend/__pycache__
