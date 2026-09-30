@@ -16,6 +16,11 @@ export default function ReportScreen() {
   const [selectedSymptoms, setSelectedSymptoms] = useState([]);
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState(null);
+  const [pincode, setPincode] = useState('');
+  const [places, setPlaces] = useState([]);
+  const [selectedLocality, setSelectedLocality] = useState('');
+  const [selectedState, setSelectedState] = useState('');
+  const [fetchingPincode, setFetchingPincode] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -28,7 +33,41 @@ export default function ReportScreen() {
       router.replace('/');
       return;
     }
-    setUser(JSON.parse(storedUser));
+    const u = JSON.parse(storedUser);
+    setUser(u);
+    if (u.pincode) {
+       setPincode(u.pincode);
+       fetchPincodeDetails(u.pincode, u.village);
+    }
+  };
+
+  const fetchPincodeDetails = async (pin, defaultLocality = '') => {
+    setPincode(pin);
+    if (pin.length === 6) {
+      setFetchingPincode(true);
+      try {
+        const res = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
+        const data = await res.json();
+        if (data && data[0] && data[0].Status === "Success") {
+          const postOffices = data[0].PostOffice;
+          setPlaces(postOffices);
+          setSelectedState(postOffices[0].State || '');
+          if (defaultLocality) {
+             setSelectedLocality(defaultLocality);
+          } else if (postOffices.length === 1) {
+             setSelectedLocality(postOffices[0].Name);
+          } else {
+             setSelectedLocality('');
+          }
+        } else {
+          setPlaces([]);
+          setSelectedLocality('');
+        }
+      } catch (err) {
+        console.log("Pincode fetch error", err);
+      }
+      setFetchingPincode(false);
+    }
   };
 
   const toggleSymptom = (symptom) => {
@@ -55,7 +94,8 @@ export default function ReportScreen() {
 
     let lat = user.latitude;
     let lng = user.longitude;
-    let pin = user.pincode;
+    let pin = pincode;
+    let locName = selectedLocality || user.village;
 
     try {
       let { status } = await Location.requestForegroundPermissionsAsync();
@@ -77,7 +117,9 @@ export default function ReportScreen() {
         },
         body: JSON.stringify({
           reporter_id: user.id,
-          village_id: parseInt(user.village, 10),
+          village_id: null, // let backend resolve from name/pincode
+          village_name: locName,
+          state: selectedState,
           age_group: ageGroup,
           gender: gender,
           symptom: symptomString,
@@ -126,7 +168,55 @@ export default function ReportScreen() {
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.card}>
           <Text style={styles.title}>Submit Symptom Report</Text>
-          <Text style={styles.subtitle}>Reporting for Village ID: {user.village}</Text>
+          <Text style={styles.subtitle}>Reporting for: {user.village}</Text>
+
+          <View style={styles.locationAssignmentCard}>
+            <Text style={styles.cardTitle}>Location Assignment</Text>
+            <View style={styles.locationRow}>
+              <TextInput
+                style={[styles.input, { flex: 1, marginBottom: 0, backgroundColor: 'white' }]}
+                placeholder="Enter 6-digit Pincode"
+                value={pincode}
+                onChangeText={(t) => { setPincode(t); if(t.length !== 6) setPlaces([]); }}
+                keyboardType="numeric"
+                maxLength={6}
+              />
+              <TouchableOpacity 
+                style={styles.searchBtn} 
+                onPress={() => fetchPincodeDetails(pincode)} 
+                disabled={fetchingPincode}
+              >
+                <Text style={styles.searchBtnText}>{fetchingPincode ? '...' : 'Search'}</Text>
+              </TouchableOpacity>
+            </View>
+
+            {places.length > 0 && (
+              <View style={{ marginTop: 12 }}>
+                <Text style={styles.labelSmall}>Select Village/Locality</Text>
+                <View style={styles.pickerContainer}>
+                  {places.map((place, index) => (
+                    <TouchableOpacity 
+                      key={index} 
+                      style={[styles.pickerItem, selectedLocality === place.Name && styles.pickerItemSelected]}
+                      onPress={() => setSelectedLocality(place.Name)}
+                    >
+                      <Text style={selectedLocality === place.Name ? styles.pickerItemTextSelected : {}}>{place.Name}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            )}
+            {places.length === 0 && pincode.length === 6 && (
+              <View style={{ marginTop: 12 }}>
+                 <TextInput
+                  style={[styles.input, { backgroundColor: 'white', marginBottom: 0 }]}
+                  placeholder="Manually enter Locality/Village"
+                  value={selectedLocality}
+                  onChangeText={setSelectedLocality}
+                />
+              </View>
+            )}
+          </View>
 
           <Text style={styles.label}>Patient Age Group</Text>
           <View style={styles.row}>
@@ -301,4 +391,66 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontSize: 16,
   },
+  locationAssignmentCard: {
+    backgroundColor: '#F9FAFB',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    marginBottom: 20,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#1F2937',
+    marginBottom: 12,
+  },
+  locationRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+  },
+  searchBtn: {
+    backgroundColor: '#E5E7EB',
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+  },
+  searchBtnText: {
+    color: '#374151',
+    fontWeight: '600',
+  },
+  labelSmall: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 6,
+  },
+  pickerContainer: {
+    backgroundColor: 'white',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    overflow: 'hidden',
+  },
+  pickerItem: {
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  pickerItemSelected: {
+    backgroundColor: '#EFF6FF',
+  },
+  pickerItemTextSelected: {
+    color: '#2563EB',
+    fontWeight: '600',
+  },
 });
+

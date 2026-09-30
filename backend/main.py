@@ -82,7 +82,7 @@ def report_symptom(report: SymptomReport):
             else:
                 new_v = supabase.table("villages").insert({
                     "name": report.village_info.name,
-                    "district": report.village_info.state, 
+                    "district": report.pincode or report.village_info.state, 
                     "state": report.village_info.state,
                     "latitude": report.village_info.latitude,
                     "longitude": report.village_info.longitude,
@@ -325,6 +325,8 @@ def asha_login(req: AshaLoginRequest):
 class AshaReportRequest(BaseModel):
     reporter_id: str
     village_id: Optional[int] = None
+    village_name: Optional[str] = None
+    state: Optional[str] = None
     age_group: str
     gender: str
     symptom: str
@@ -340,7 +342,7 @@ def asha_report(req: AshaReportRequest):
         user_res = supabase.table('users').select('village, pincode, latitude, longitude').eq('id', req.reporter_id).execute()
         if user_res.data:
             user_data = user_res.data[0]
-            village_name = user_data.get('village') or 'Unknown Location'
+            village_name = req.village_name or user_data.get('village') or 'Unknown Location'
             pincode = req.pincode or user_data.get('pincode') or 'Unknown'
             
             # Check if this village already exists
@@ -351,7 +353,7 @@ def asha_report(req: AshaReportRequest):
                 new_v = supabase.table('villages').insert({
                     "name": village_name,
                     "district": pincode,
-                    "state": "Unknown",
+                    "state": req.state or "Unknown",
                     "latitude": req.latitude or user_data.get('latitude') or 20.5937,
                     "longitude": req.longitude or user_data.get('longitude') or 78.9629,
                     "population": 1000
