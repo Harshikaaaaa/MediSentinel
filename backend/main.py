@@ -185,12 +185,24 @@ def create_user(req: CreateUserRequest):
             if existing.data:
                 vid = existing.data[0]["id"]
             else:
+                lat = req.village_info.latitude
+                lon = req.village_info.longitude
+                if not lat or not lon:
+                    try:
+                        import requests
+                        res = requests.get(f"https://nominatim.openstreetmap.org/search?q={req.village_info.name}, {req.village_info.state}, India&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
+                        if res.status_code == 200 and len(res.json()) > 0:
+                            lat = float(res.json()[0]["lat"])
+                            lon = float(res.json()[0]["lon"])
+                    except Exception:
+                        pass
+                
                 new_v = supabase.table("villages").insert({
                     "name": req.village_info.name,
                     "district": req.village_info.state, 
                     "state": req.village_info.state,
-                    "latitude": req.village_info.latitude,
-                    "longitude": req.village_info.longitude,
+                    "latitude": lat or 20.5937,
+                    "longitude": lon or 78.9629,
                     "population": 1000
                 }).execute()
                 vid = new_v.data[0]["id"]
@@ -386,12 +398,23 @@ def asha_report(req: AshaReportRequest):
             if v_res.data:
                 vid = v_res.data[0]['id']
             else:
+                lat = req.latitude or user_data.get('latitude')
+                lon = req.longitude or user_data.get('longitude')
+                if not lat or not lon:
+                    try:
+                        import requests
+                        res = requests.get(f"https://nominatim.openstreetmap.org/search?q={village_name}, {pincode}, India&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
+                        if res.status_code == 200 and len(res.json()) > 0:
+                            lat = float(res.json()[0]["lat"])
+                            lon = float(res.json()[0]["lon"])
+                    except Exception:
+                        pass
                 new_v = supabase.table('villages').insert({
                     "name": village_name,
                     "district": pincode,
                     "state": req.state or "Unknown",
-                    "latitude": req.latitude or user_data.get('latitude') or 20.5937,
-                    "longitude": req.longitude or user_data.get('longitude') or 78.9629,
+                    "latitude": lat or 20.5937,
+                    "longitude": lon or 78.9629,
                     "population": 1000
                 }).execute()
                 vid = new_v.data[0]['id']

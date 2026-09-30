@@ -23,13 +23,18 @@ export default function AdminPanel() {
     if (pincode.length !== 6) return;
     setFetchingPincode(true);
     try {
-      const res = await fetch(`http://api.zippopotam.us/in/${pincode}`);
+      const res = await fetch(`https://api.postalpincode.in/pincode/${pincode}`);
       if (res.ok) {
         const data = await res.json();
-        setPlaces(data.places || []);
-        if (data.places && data.places.length > 0) {
-           setAssignedDistrict(data.places[0].state);
-           setVillageId('');
+        if (data && data[0] && data[0].Status === 'Success') {
+          const postOffices = data[0].PostOffice;
+          setPlaces(postOffices);
+          if (postOffices.length > 0) {
+            setAssignedDistrict(postOffices[0].State);
+            setVillageId('');
+          }
+        } else {
+          setPlaces([]);
         }
       } else {
         setPlaces([]);
@@ -63,12 +68,12 @@ export default function AdminPanel() {
     e.preventDefault();
     setLoading(true);
     
-    const selectedPlace = places.find(p => p['place name'] === villageId);
+    const selectedPlace = places.find(p => p.Name === villageId);
     const vInfo = selectedPlace ? {
-      name: selectedPlace['place name'],
-      state: selectedPlace['state'],
-      latitude: parseFloat(selectedPlace['latitude']) || 0,
-      longitude: parseFloat(selectedPlace['longitude']) || 0
+      name: selectedPlace.Name,
+      state: selectedPlace.State,
+      latitude: null,
+      longitude: null
     } : null;
 
     try {
@@ -200,7 +205,7 @@ export default function AdminPanel() {
                   >
                     <option value="">-- Select Locality --</option>
                     {places.map((p, i) => (
-                      <option key={i} value={p['place name']}>{p['place name']}</option>
+                      <option key={i} value={p.Name}>{p.Name}</option>
                     ))}
                   </select>
                 </div>
