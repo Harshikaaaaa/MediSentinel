@@ -57,11 +57,15 @@ export default function AshaForm() {
     if (pincode.length !== 6) return;
     setFetchingPincode(true);
     try {
-      const res = await fetch(`http://api.zippopotam.us/in/${pincode}`);
+      const res = await fetch(`https://api.postalpincode.in/pincode/${pincode}`);
       if (res.ok) {
         const data = await res.json();
-        setPlaces(data.places || []);
-        setSelectedPlaceName('');
+        if (data && data[0] && data[0].Status === 'Success') {
+          setPlaces(data[0].PostOffice);
+          setSelectedPlaceName('');
+        } else {
+          setPlaces([]);
+        }
       } else {
         setPlaces([]);
       }
@@ -106,12 +110,12 @@ export default function AshaForm() {
     setSubmitting(true);
     setErrorMsg(null);
     
-    const selectedPlace = places.find(p => p['place name'] === selectedPlaceName);
+    const selectedPlace = places.find(p => p.Name === selectedPlaceName);
     const vInfo = selectedPlace ? {
-      name: selectedPlace['place name'],
-      state: selectedPlace['state'],
-      latitude: parseFloat(selectedPlace['latitude']) || 0,
-      longitude: parseFloat(selectedPlace['longitude']) || 0
+      name: selectedPlace.Name,
+      state: selectedPlace.State,
+      latitude: null,
+      longitude: null
     } : null;
 
     const { data: { user } } = await supabase.auth.getUser();
@@ -223,7 +227,7 @@ export default function AshaForm() {
                     >
                       <option value="">-- Select --</option>
                       {places.map((p, i) => (
-                        <option key={i} value={p['place name']}>{p['place name']}, {p['state']}</option>
+                        <option key={i} value={p.Name}>{p.Name}, {p.State}</option>
                       ))}
                     </select>
                   </div>

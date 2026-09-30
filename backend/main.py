@@ -31,8 +31,8 @@ else:
 class VillageInfo(BaseModel):
     name: str
     state: str
-    latitude: float
-    longitude: float
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
 
 class SymptomReport(BaseModel):
     village_id: Optional[int] = None
@@ -80,12 +80,36 @@ def report_symptom(report: SymptomReport):
                     "longitude": report.village_info.longitude
                 }).eq("id", vid).execute()
             else:
+                lat = report.village_info.latitude
+                lon = report.village_info.longitude
+                if not lat or not lon:
+                    try:
+                        import urllib.request
+                        import urllib.parse
+                        import json
+                        q = urllib.parse.quote(f"{report.village_info.name}, {report.village_info.state}, India")
+                        req = urllib.request.Request(f"https://nominatim.openstreetmap.org/search?q={q}&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
+                        with urllib.request.urlopen(req) as response:
+                            data = json.loads(response.read().decode())
+                            if len(data) > 0:
+                                lat = float(data[0]["lat"])
+                                lon = float(data[0]["lon"])
+                            elif getattr(report, 'pincode', None):
+                                q2 = urllib.parse.quote(f"{report.pincode}, India")
+                                req2 = urllib.request.Request(f"https://nominatim.openstreetmap.org/search?q={q2}&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
+                                with urllib.request.urlopen(req2) as response2:
+                                    data2 = json.loads(response2.read().decode())
+                                    if len(data2) > 0:
+                                        lat = float(data2["lat"])
+                                        lon = float(data2["lon"])
+                    except Exception:
+                        pass
                 new_v = supabase.table("villages").insert({
                     "name": report.village_info.name,
-                    "district": report.pincode or report.village_info.state, 
+                    "district": report.village_info.state, 
                     "state": report.village_info.state,
-                    "latitude": report.village_info.latitude,
-                    "longitude": report.village_info.longitude,
+                    "latitude": lat or 20.5937,
+                    "longitude": lon or 78.9629,
                     "population": 1000
                 }).execute()
                 vid = new_v.data[0]["id"]
@@ -212,11 +236,16 @@ def create_user(req: CreateUserRequest):
                 lon = req.village_info.longitude
                 if not lat or not lon:
                     try:
-                        import requests
-                        res = requests.get(f"https://nominatim.openstreetmap.org/search?q={req.village_info.name}, {req.village_info.state}, India&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
-                        if res.status_code == 200 and len(res.json()) > 0:
-                            lat = float(res.json()[0]["lat"])
-                            lon = float(res.json()[0]["lon"])
+                        import urllib.request
+                        import urllib.parse
+                        import json
+                        q = urllib.parse.quote(f"{req.village_info.name}, {req.village_info.state}, India")
+                        request_obj = urllib.request.Request(f"https://nominatim.openstreetmap.org/search?q={q}&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
+                        with urllib.request.urlopen(request_obj) as response:
+                            data = json.loads(response.read().decode())
+                            if len(data) > 0:
+                                lat = float(data[0]["lat"])
+                                lon = float(data[0]["lon"])
                     except Exception:
                         pass
                 
@@ -423,14 +452,28 @@ def asha_report(req: AshaReportRequest):
             else:
                 lat = req.latitude or user_data.get('latitude')
                 lon = req.longitude or user_data.get('longitude')
-                if not lat or not lon:
-                    try:
-                        import requests
-                        res = requests.get(f"https://nominatim.openstreetmap.org/search?q={village_name}, {pincode}, India&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
-                        if res.status_code == 200 and len(res.json()) > 0:
-                            lat = float(res.json()[0]["lat"])
-                            lon = float(res.json()[0]["lon"])
-                    except Exception:
+                # Do not use user's latitude if we are creating a new village! The user's home is not the village's center.
+                lat, lon = None, None
+                try:
+                    import urllib.request
+                    import urllib.parse
+                    import json
+                    q = urllib.parse.quote(f"{village_name}, {pincode}, India")
+                    req = urllib.request.Request(f"https://nominatim.openstreetmap.org/search?q={q}&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
+                    with urllib.request.urlopen(req) as response:
+                        data = json.loads(response.read().decode())
+                        if len(data) > 0:
+                            lat = float(data[0]["lat"])
+                            lon = float(data[0]["lon"])
+                        else:
+                            q2 = urllib.parse.quote(f"{pincode}, India")
+                            req2 = urllib.request.Request(f"https://nominatim.openstreetmap.org/search?q={q2}&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
+                            with urllib.request.urlopen(req2) as response2:
+                                data2 = json.loads(response2.read().decode())
+                                if len(data2) > 0:
+                                    lat = float(data2[0]["lat"])
+                                    lon = float(data2[0]["lon"])
+                except Exception:
                         pass
                 new_v = supabase.table('villages').insert({
                     "name": village_name,
@@ -458,9 +501,8 @@ def asha_report(req: AshaReportRequest):
     data = {
         "reporter_id": req.reporter_id,
         "village_id": vid,
-        "pincode": req.pincode,
-        "latitude": req.latitude,
-        "longitude": req.longitude,
+
+
         "age_group": req.age_group,
         "gender": req.gender,
         "symptom": req.symptom,
