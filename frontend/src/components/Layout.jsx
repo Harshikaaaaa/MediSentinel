@@ -51,7 +51,8 @@ export default function Layout({ session, role, fullName }) {
                 <NavItem to="/dashboard" icon={MapIcon} label={t('nav_dashboard', 'Dashboard')} show={['Doctor', 'Official', 'Admin'].includes(role)} />
                 <NavItem to="/symptom-history" icon={List} label={t('nav_symptom_history', 'Symptom History')} show={['Doctor', 'Official', 'Admin'].includes(role)} />
                 <NavItem to="/asha" icon={FileText} label={t('nav_report_symptoms', 'Report Symptoms')} show={['ASHA', 'Admin'].includes(role)} />
-                <NavItem to="/admin" icon={Settings} label={t('nav_admin_panel', 'Admin Panel')} show={role === 'Admin'} />
+                <NavItem to="/admin" icon={Settings} label={t('nav_admin_panel', 'User Control')} show={role === 'Admin'} />
+                <NavItem to="/ai-system" icon={Activity} label={t('nav_ai_system', 'AI System')} show={['Doctor', 'Official', 'Admin'].includes(role)} />
               </div>
             </div>
 

@@ -8,6 +8,7 @@ import Dashboard from './pages/Dashboard';
 import AshaForm from './pages/AshaForm';
 import AdminPanel from './pages/AdminPanel';
 import SymptomHistory from './pages/SymptomHistory';
+import AISystem from './pages/AISystem';
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -90,6 +91,11 @@ export default function App() {
           <Route path="/admin" element={
             !role ? <div className="p-8 text-center text-slate-500">Loading admin...</div> :
             role === 'Admin' ? <AdminPanel /> : <Navigate to="/" replace />
+          } />
+
+          <Route path="/ai-system" element={
+            !role ? <div className="p-8 text-center text-slate-500">Loading AI system...</div> :
+            ['Doctor', 'Official', 'Admin'].includes(role) ? <AISystem /> : <Navigate to="/" replace />
           } />
         </Route>
       </Routes>

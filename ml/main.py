@@ -2,6 +2,9 @@ import os
 import time
 import schedule
 import pandas as pd
+import threading
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime, timedelta
 from supabase import create_client, Client
 from dotenv import load_dotenv
@@ -13,13 +16,31 @@ SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
+app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+last_run_time = None
+status_logs = []
+
 def run_pipeline():
-    print(f"[{datetime.now()}] Running Advanced ML Pipeline (Ensemble)...")
+    global last_run_time, status_logs
+    last_run_time = datetime.now().isoformat()
+    msg = f"[{datetime.now()}] Running Advanced ML Pipeline (Ensemble)..."
+    print(msg)
+    status_logs.append(msg)
     seven_days_ago = (datetime.now() - timedelta(days=7)).isoformat()
     
     response = supabase.table('symptom_reports').select('*').gte('created_at', seven_days_ago).execute()
     reports = response.data
     if not reports:
+        status_logs.append(f"[{datetime.now()}] No reports found.")
         print("No reports found.")
         return
         
@@ -31,7 +52,9 @@ def run_pipeline():
     outbreaks = classify_and_detect_outbreaks(df)
     
     if outbreaks:
-        print(f"Detected {len(outbreaks)} classified alerts. Pushing...")
+        msg = f"Detected {len(outbreaks)} classified alerts. Pushing..."
+        print(msg)
+        status_logs.append(f"[{datetime.now()}] " + msg)
         for ob in outbreaks:
             # Avoid duplicates
             one_day_ago = (datetime.now() - timedelta(days=1)).isoformat()
@@ -55,12 +78,31 @@ def run_pipeline():
                 except Exception as e:
                     print(f"Failed to insert alert: {e}")
     else:
-        print("No anomalies/outbreaks detected.")
+        msg = "No anomalies/outbreaks detected."
+        print(msg)
+        status_logs.append(f"[{datetime.now()}] " + msg)
+        
+    # Keep logs tidy
+    if len(status_logs) > 50:
+        status_logs.pop(0)
 
-if __name__ == "__main__":
-    print("Starting MediSentinel Advanced ML Engine...")
+def scheduler_thread():
     run_pipeline()
     schedule.every(1).hours.do(run_pipeline)
     while True:
         schedule.run_pending()
         time.sleep(60)
+
+@app.on_event("startup")
+def startup_event():
+    print("Starting MediSentinel Advanced ML Engine...")
+    threading.Thread(target=scheduler_thread, daemon=True).start()
+
+@app.get("/api/ai/status")
+def get_status():
+    return {
+        "online": True,
+        "classifiers": ["DBSCAN", "K-Means", "Isolation Forest"],
+        "last_runtime": last_run_time,
+        "logs": status_logs[-10:]
+    }

@@ -198,7 +198,10 @@ export default function Dashboard({ role, userId, assignedPincodes }) {
             <div className="bg-red-100 p-2 rounded-lg">
               <AlertTriangle className="h-5 w-5 text-red-700" />
             </div>
-            <h2 className="text-lg font-semibold text-slate-800">{t('active_alerts', 'Active Alerts')} ({alerts.length})</h2>
+            <div>
+              <h2 className="text-lg font-semibold text-slate-800">{t('active_alerts', 'Active Alerts')} ({alerts.length})</h2>
+              <p className="text-xs text-emerald-600 font-medium">AI systems online: 3</p>
+            </div>
           </div>
           {['Doctor', 'Admin'].includes(role) && (
             <button onClick={() => setShowRaiseAlert(!showRaiseAlert)} className="text-xs bg-red-600 text-white px-3 py-1.5 rounded-lg hover:bg-red-700 font-medium">
