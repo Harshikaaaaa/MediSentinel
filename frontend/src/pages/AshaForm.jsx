@@ -2,21 +2,80 @@ import React, { useState, useEffect } from 'react';
 import { FileText, CheckCircle, Plus, X } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { useTranslation } from 'react-i18next';
+import HumanBodySelector from '../components/HumanBodySelector';
+
+const REGION_SYMPTOM_MAP = {
+  'head': [
+    'Fever', 'Headache', 'Dizziness', 'Vision Problems', 
+    'Sore Throat', 'Loss of Taste/Smell', 'Ear Pain', 'Nasal Congestion', 'Confusion'
+  ],
+  'chest': [
+    'Cough', 'Breathing Difficulty', 'Chest Pain', 'Palpitations', 'Wheezing', 'Coughing up Blood'
+  ],
+  'abdomen': [
+    'Abdominal Pain', 'Nausea', 'Diarrhea', 'Vomiting', 'Constipation', 'Bloating', 'Loss of Appetite'
+  ],
+  'pelvis': [
+    'Pelvic Pain', 'Painful Urination', 'Blood in Urine', 'Irregular Bleeding', 'Rash (Groin)'
+  ],
+  'arms': [
+    'Arm Pain', 'Joint Pain (Shoulder/Elbow/Wrist)', 'Numbness/Tingling (Arms)', 'Rash (Arms)', 'Muscle Weakness (Arms)'
+  ],
+  'legs': [
+    'Leg Pain', 'Joint Pain (Hip/Knee/Ankle)', 'Swelling (Edema)', 'Numbness/Tingling (Legs)', 'Rash (Legs)', 'Muscle Weakness (Legs)'
+  ]
+};
 
 const SYMPTOMS_DICT = {
-    "Fever": ["Low Grade", "High Grade", "With Chills"],
-    "Cough": ["Dry Cough", "Wet Cough", "With Blood"],
-    "Diarrhea": ["Watery", "Bloody", "With Vomiting"],
-    "Rash": ["Red Spots", "Itchy", "Blisters"],
-    "Headache": ["Mild", "Severe", "Throbbing"],
-    "Breathing Difficulty": ["Mild Shortness", "Severe Wheezing", "Painful Breathing"],
-    "Fatigue": ["Mild Tiredness", "Extreme Exhaustion"],
-    "Nausea": ["Without Vomiting", "With Vomiting"],
-    "Muscle Pain": ["Localized", "Full Body Aches"],
-    "Sore Throat": ["Mild Pain", "Difficulty Swallowing"],
-    "Loss of Taste/Smell": ["Partial", "Complete"],
-    "Chest Pain": ["Sharp", "Dull Ache", "Pressure"],
-    "Abdominal Pain": ["Upper Abdomen", "Lower Abdomen", "Cramps"]
+    // Head & Neck
+    "Fever": ["Low Grade (<100°F)", "High Grade (>101°F)", "With Chills", "Continuous", "Intermittent"],
+    "Headache": ["Mild", "Severe", "Throbbing", "One-sided (Migraine)", "Tension/Band-like"],
+    "Dizziness": ["Lightheadedness", "Vertigo (Spinning)", "Fainting Spells"],
+    "Vision Problems": ["Blurry Vision", "Double Vision", "Sensitivity to Light", "Loss of Vision"],
+    "Sore Throat": ["Mild Pain", "Difficulty Swallowing", "With White Patches"],
+    "Loss of Taste/Smell": ["Partial Loss", "Complete Loss", "Altered Taste/Smell"],
+    "Ear Pain": ["Sharp Pain", "Dull Ache", "With Discharge", "Hearing Loss"],
+    "Nasal Congestion": ["Runny Nose", "Stuffy Nose", "Sinus Pressure", "Yellow/Green Discharge"],
+    "Confusion": ["Mild Disorientation", "Severe Delirium", "Memory Loss"],
+
+    // Chest & Upper Back
+    "Cough": ["Dry Cough", "Wet/Productive Cough", "Barking Cough", "Chronic (>3 weeks)"],
+    "Coughing up Blood": ["Streaks of Blood", "Large amounts (Hemoptysis)"],
+    "Breathing Difficulty": ["Mild Shortness of Breath", "Severe at Rest", "Painful Breathing (Pleurisy)"],
+    "Chest Pain": ["Sharp/Stabbing", "Dull/Aching", "Crushing Pressure", "Radiating to Jaw/Arm"],
+    "Palpitations": ["Fast Heartbeat", "Irregular/Fluttering", "With Dizziness"],
+    "Wheezing": ["Mild Whistling", "Severe Gasping", "Asthmatic"],
+
+    // Abdomen & Spine
+    "Abdominal Pain": ["Upper Abdomen", "Lower Abdomen", "Cramps", "Severe/Sharp", "Radiating to Back"],
+    "Nausea": ["Mild", "Severe", "Persistent"],
+    "Vomiting": ["Once/Twice", "Persistent", "Projectile", "With Blood"],
+    "Diarrhea": ["Watery", "Bloody (Dysentery)", "Mucus", "More than 5 times/day"],
+    "Constipation": ["Mild/Occasional", "Severe (>3 days)", "With Severe Pain"],
+    "Bloating": ["Mild Discomfort", "Severe Swelling", "With Excessive Gas"],
+    "Loss of Appetite": ["Recent", "Chronic/Weight Loss"],
+
+    // Pelvis
+    "Pelvic Pain": ["Dull Ache", "Sharp Pain", "Cramping"],
+    "Painful Urination": ["Mild Burning", "Severe Pain", "Frequent Urge"],
+    "Blood in Urine": ["Pinkish", "Dark Red/Brown", "With Clots"],
+    "Irregular Bleeding": ["Spotting", "Heavy Bleeding", "Post-menopausal"],
+    "Rash (Groin)": ["Itchy/Red", "Blisters", "Fungal-like"],
+
+    // Arms
+    "Arm Pain": ["Muscle Ache", "Sharp/Shooting", "Radiating"],
+    "Joint Pain (Shoulder/Elbow/Wrist)": ["Mild Stiffness", "Severe/Swollen", "Red/Warm"],
+    "Numbness/Tingling (Arms)": ["Fingers only", "Entire Arm", "Pins and Needles"],
+    "Rash (Arms)": ["Red Spots", "Itchy/Hives", "Blisters", "Dry/Scaly"],
+    "Muscle Weakness (Arms)": ["Mild", "Unable to Lift Items"],
+
+    // Legs
+    "Leg Pain": ["Calf Cramps", "Thigh Pain", "Deep Bone Ache", "Shooting down leg (Sciatica)"],
+    "Joint Pain (Hip/Knee/Ankle)": ["Mild Stiffness", "Severe/Swollen", "Difficulty Walking"],
+    "Swelling (Edema)": ["Pitting (Leaves dent)", "Non-pitting", "Red and Warm"],
+    "Numbness/Tingling (Legs)": ["Toes only", "Entire Leg", "Pins and Needles"],
+    "Rash (Legs)": ["Red Spots", "Itchy/Hives", "Blisters", "Ulcers/Open Wounds"],
+    "Muscle Weakness (Legs)": ["Mild", "Unable to Stand/Walk"]
 };
 
 export default function AshaForm() {
@@ -39,8 +98,16 @@ export default function AshaForm() {
   const [ageGroup, setAgeGroup] = useState('0-5');
   const [gender, setGender] = useState('Male');
   const [symptomsList, setSymptomsList] = useState([]);
+  const [selectedRegion, setSelectedRegion] = useState('head');
   const [currentMajor, setCurrentMajor] = useState('Fever');
   const [currentSub, setCurrentSub] = useState(SYMPTOMS_DICT['Fever'][0]);
+
+  const handleRegionSelect = (regionId) => {
+    setSelectedRegion(regionId);
+    const availableSymptoms = REGION_SYMPTOM_MAP[regionId] || Object.keys(SYMPTOMS_DICT);
+    setCurrentMajor(availableSymptoms[0]);
+    setCurrentSub(SYMPTOMS_DICT[availableSymptoms[0]][0]);
+  };
 
   const handleAddSymptom = () => {
     const combined = `${currentMajor} - ${currentSub}`;
@@ -271,39 +338,49 @@ export default function AshaForm() {
                 <label className="block text-sm font-medium text-slate-700 mb-3">
                   {t('patient_symptoms', 'Patient Symptoms')}
                 </label>
-                <div className="flex flex-col md:flex-row gap-3 mb-4">
-                  <div className="flex-1">
-                    <select 
-                      value={currentMajor} 
-                      onChange={e => {
-                         setCurrentMajor(e.target.value);
-                         setCurrentSub(SYMPTOMS_DICT[e.target.value][0]);
-                      }}
-                      className="w-full border-slate-300 rounded-lg shadow-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500"
-                    >
-                      {Object.keys(SYMPTOMS_DICT).map(major => (
-                        <option key={major} value={major}>{t(`sym_${major.replace(/\s/g, '_').replace(/\//g, '_').toLowerCase()}`, major)}</option>
-                      ))}
-                    </select>
+                <div className="flex flex-col md:flex-row gap-6 mb-4">
+                  <div className="w-full md:w-1/2 bg-white rounded-xl border border-slate-200 p-2 shadow-sm flex items-center justify-center min-h-[300px]">
+                    <HumanBodySelector selectedRegion={selectedRegion} onSelectRegion={handleRegionSelect} />
                   </div>
-                  <div className="flex-1">
-                    <select 
-                      value={currentSub} 
-                      onChange={e => setCurrentSub(e.target.value)}
-                      className="w-full border-slate-300 rounded-lg shadow-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500"
+                  
+                  <div className="w-full md:w-1/2 flex flex-col justify-center space-y-4">
+                    <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
+                      <h4 className="font-bold text-slate-700 mb-2">Select Condition</h4>
+                      <select 
+                        value={currentMajor} 
+                        onChange={e => {
+                           setCurrentMajor(e.target.value);
+                           setCurrentSub(SYMPTOMS_DICT[e.target.value][0]);
+                        }}
+                        className="w-full border-slate-300 rounded-lg shadow-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500"
+                      >
+                        {(REGION_SYMPTOM_MAP[selectedRegion] || Object.keys(SYMPTOMS_DICT)).map(major => (
+                          <option key={major} value={major}>{t(`sym_${major.replace(/\s/g, '_').replace(/\//g, '_').toLowerCase()}`, major)}</option>
+                        ))}
+                      </select>
+                    </div>
+                    
+                    <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
+                      <h4 className="font-bold text-slate-700 mb-2">Select Severity / Type</h4>
+                      <select 
+                        value={currentSub} 
+                        onChange={e => setCurrentSub(e.target.value)}
+                        className="w-full border-slate-300 rounded-lg shadow-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500"
+                      >
+                        {SYMPTOMS_DICT[currentMajor].map(sub => (
+                          <option key={sub} value={sub}>{t(`sub_${sub.replace(/\s/g, '_').replace(/\//g, '_').toLowerCase()}`, sub)}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <button 
+                      type="button"
+                      onClick={handleAddSymptom}
+                      className="flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-3 rounded-xl font-medium transition-colors shadow-sm"
                     >
-                      {SYMPTOMS_DICT[currentMajor].map(sub => (
-                        <option key={sub} value={sub}>{t(`sub_${sub.replace(/\s/g, '_').replace(/\//g, '_').toLowerCase()}`, sub)}</option>
-                      ))}
-                    </select>
+                      <Plus className="w-5 h-5 mr-2" /> {t('add_symptom', 'Add Symptom')}
+                    </button>
                   </div>
-                  <button 
-                    type="button"
-                    onClick={handleAddSymptom}
-                    className="flex items-center justify-center bg-indigo-100 hover:bg-indigo-200 text-indigo-700 px-4 py-2.5 rounded-lg font-medium transition-colors"
-                  >
-                    <Plus className="w-4 h-4 mr-1" /> {t('add', 'Add')}
-                  </button>
                 </div>
                 
                 {symptomsList.length > 0 ? (

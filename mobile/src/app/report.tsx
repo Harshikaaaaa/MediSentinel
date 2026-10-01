@@ -3,17 +3,107 @@ import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView,
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
+import HumanBodySelector from '../components/HumanBodySelector';
 
-const SYMPTOMS = [
-  'Fever', 'Cough', 'Breathing Difficulty', 
-  'Diarrhea', 'Muscle Pain', 'Rash',
-  'Headache', 'Fatigue', 'Loss of Taste/Smell'
-];
+const REGION_SYMPTOM_MAP: Record<string, string[]> = {
+  'head': [
+    'Fever', 'Headache', 'Dizziness', 'Vision Problems', 
+    'Sore Throat', 'Loss of Taste/Smell', 'Ear Pain', 'Nasal Congestion', 'Confusion'
+  ],
+  'chest': [
+    'Cough', 'Breathing Difficulty', 'Chest Pain', 'Palpitations', 'Wheezing', 'Coughing up Blood'
+  ],
+  'abdomen': [
+    'Abdominal Pain', 'Nausea', 'Diarrhea', 'Vomiting', 'Constipation', 'Bloating', 'Loss of Appetite'
+  ],
+  'pelvis': [
+    'Pelvic Pain', 'Painful Urination', 'Blood in Urine', 'Irregular Bleeding', 'Rash (Groin)'
+  ],
+  'arms': [
+    'Arm Pain', 'Joint Pain (Shoulder/Elbow/Wrist)', 'Numbness/Tingling (Arms)', 'Rash (Arms)', 'Muscle Weakness (Arms)'
+  ],
+  'legs': [
+    'Leg Pain', 'Joint Pain (Hip/Knee/Ankle)', 'Swelling (Edema)', 'Numbness/Tingling (Legs)', 'Rash (Legs)', 'Muscle Weakness (Legs)'
+  ]
+};
+
+const SYMPTOMS_DICT: Record<string, string[]> = {
+    // Head & Neck
+    "Fever": ["Low Grade (<100°F)", "High Grade (>101°F)", "With Chills", "Continuous", "Intermittent"],
+    "Headache": ["Mild", "Severe", "Throbbing", "One-sided (Migraine)", "Tension/Band-like"],
+    "Dizziness": ["Lightheadedness", "Vertigo (Spinning)", "Fainting Spells"],
+    "Vision Problems": ["Blurry Vision", "Double Vision", "Sensitivity to Light", "Loss of Vision"],
+    "Sore Throat": ["Mild Pain", "Difficulty Swallowing", "With White Patches"],
+    "Loss of Taste/Smell": ["Partial Loss", "Complete Loss", "Altered Taste/Smell"],
+    "Ear Pain": ["Sharp Pain", "Dull Ache", "With Discharge", "Hearing Loss"],
+    "Nasal Congestion": ["Runny Nose", "Stuffy Nose", "Sinus Pressure", "Yellow/Green Discharge"],
+    "Confusion": ["Mild Disorientation", "Severe Delirium", "Memory Loss"],
+
+    // Chest & Upper Back
+    "Cough": ["Dry Cough", "Wet/Productive Cough", "Barking Cough", "Chronic (>3 weeks)"],
+    "Coughing up Blood": ["Streaks of Blood", "Large amounts (Hemoptysis)"],
+    "Breathing Difficulty": ["Mild Shortness of Breath", "Severe at Rest", "Painful Breathing (Pleurisy)"],
+    "Chest Pain": ["Sharp/Stabbing", "Dull/Aching", "Crushing Pressure", "Radiating to Jaw/Arm"],
+    "Palpitations": ["Fast Heartbeat", "Irregular/Fluttering", "With Dizziness"],
+    "Wheezing": ["Mild Whistling", "Severe Gasping", "Asthmatic"],
+
+    // Abdomen & Spine
+    "Abdominal Pain": ["Upper Abdomen", "Lower Abdomen", "Cramps", "Severe/Sharp", "Radiating to Back"],
+    "Nausea": ["Mild", "Severe", "Persistent"],
+    "Vomiting": ["Once/Twice", "Persistent", "Projectile", "With Blood"],
+    "Diarrhea": ["Watery", "Bloody (Dysentery)", "Mucus", "More than 5 times/day"],
+    "Constipation": ["Mild/Occasional", "Severe (>3 days)", "With Severe Pain"],
+    "Bloating": ["Mild Discomfort", "Severe Swelling", "With Excessive Gas"],
+    "Loss of Appetite": ["Recent", "Chronic/Weight Loss"],
+
+    // Pelvis
+    "Pelvic Pain": ["Dull Ache", "Sharp Pain", "Cramping"],
+    "Painful Urination": ["Mild Burning", "Severe Pain", "Frequent Urge"],
+    "Blood in Urine": ["Pinkish", "Dark Red/Brown", "With Clots"],
+    "Irregular Bleeding": ["Spotting", "Heavy Bleeding", "Post-menopausal"],
+    "Rash (Groin)": ["Itchy/Red", "Blisters", "Fungal-like"],
+
+    // Arms
+    "Arm Pain": ["Muscle Ache", "Sharp/Shooting", "Radiating"],
+    "Joint Pain (Shoulder/Elbow/Wrist)": ["Mild Stiffness", "Severe/Swollen", "Red/Warm"],
+    "Numbness/Tingling (Arms)": ["Fingers only", "Entire Arm", "Pins and Needles"],
+    "Rash (Arms)": ["Red Spots", "Itchy/Hives", "Blisters", "Dry/Scaly"],
+    "Muscle Weakness (Arms)": ["Mild", "Unable to Lift Items"],
+
+    // Legs
+    "Leg Pain": ["Calf Cramps", "Thigh Pain", "Deep Bone Ache", "Shooting down leg (Sciatica)"],
+    "Joint Pain (Hip/Knee/Ankle)": ["Mild Stiffness", "Severe/Swollen", "Difficulty Walking"],
+    "Swelling (Edema)": ["Pitting (Leaves dent)", "Non-pitting", "Red and Warm"],
+    "Numbness/Tingling (Legs)": ["Toes only", "Entire Leg", "Pins and Needles"],
+    "Rash (Legs)": ["Red Spots", "Itchy/Hives", "Blisters", "Ulcers/Open Wounds"],
+    "Muscle Weakness (Legs)": ["Mild", "Unable to Stand/Walk"]
+};
 
 export default function ReportScreen() {
   const [ageGroup, setAgeGroup] = useState('');
   const [gender, setGender] = useState('');
-  const [selectedSymptoms, setSelectedSymptoms] = useState([]);
+  const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
+  const [selectedRegion, setSelectedRegion] = useState('head');
+  const [currentMajor, setCurrentMajor] = useState('Fever');
+  const [currentSub, setCurrentSub] = useState(SYMPTOMS_DICT['Fever'][0]);
+
+  const handleRegionSelect = (regionId: string) => {
+    setSelectedRegion(regionId);
+    const availableSymptoms = REGION_SYMPTOM_MAP[regionId] || Object.keys(SYMPTOMS_DICT);
+    setCurrentMajor(availableSymptoms[0]);
+    setCurrentSub(SYMPTOMS_DICT[availableSymptoms[0]][0]);
+  };
+
+  const handleAddSymptom = () => {
+    const combined = `${currentMajor} - ${currentSub}`;
+    if (!selectedSymptoms.includes(combined)) {
+      setSelectedSymptoms([...selectedSymptoms, combined]);
+    }
+  };
+
+  const removeSymptom = (symToRemove: string) => {
+    setSelectedSymptoms(selectedSymptoms.filter(s => s !== symToRemove));
+  };
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState(null);
   const [pincode, setPincode] = useState('');
@@ -70,13 +160,7 @@ export default function ReportScreen() {
     }
   };
 
-  const toggleSymptom = (symptom) => {
-    if (selectedSymptoms.includes(symptom)) {
-      setSelectedSymptoms(selectedSymptoms.filter(s => s !== symptom));
-    } else {
-      setSelectedSymptoms([...selectedSymptoms, symptom]);
-    }
-  };
+
 
   const handleLogout = async () => {
     await AsyncStorage.removeItem('user');
@@ -244,23 +328,53 @@ export default function ReportScreen() {
             ))}
           </View>
 
-          <Text style={styles.label}>Symptoms (Select all that apply)</Text>
-          <View style={styles.symptomsContainer}>
-            {SYMPTOMS.map(symptom => {
-              const isSelected = selectedSymptoms.includes(symptom);
-              return (
-                <TouchableOpacity 
-                  key={symptom} 
-                  style={[styles.symptomChip, isSelected && styles.symptomChipSelected]}
-                  onPress={() => toggleSymptom(symptom)}
-                >
-                  <Text style={[styles.symptomChipText, isSelected && styles.symptomChipTextSelected]}>
-                    {isSelected ? '✓ ' : ''}{symptom}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+          <Text style={styles.label}>Body Region</Text>
+          <View style={{ backgroundColor: '#F8FAFC', borderRadius: 16, padding: 10, marginBottom: 15, alignItems: 'center' }}>
+            <HumanBodySelector selectedRegion={selectedRegion} onSelectRegion={handleRegionSelect} />
           </View>
+
+          <Text style={styles.label}>Condition</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 15 }}>
+            {(REGION_SYMPTOM_MAP[selectedRegion] || Object.keys(SYMPTOMS_DICT)).map(major => (
+              <TouchableOpacity 
+                key={major} 
+                style={[styles.chip, currentMajor === major && styles.chipSelected, { marginRight: 8 }]} 
+                onPress={() => { setCurrentMajor(major); setCurrentSub(SYMPTOMS_DICT[major][0]); }}
+              >
+                <Text style={[styles.chipText, currentMajor === major && styles.chipTextSelected]}>{major}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          <Text style={styles.label}>Severity / Type</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 15 }}>
+            {SYMPTOMS_DICT[currentMajor].map(sub => (
+              <TouchableOpacity 
+                key={sub} 
+                style={[styles.chip, currentSub === sub && styles.chipSelected, { marginRight: 8, backgroundColor: currentSub === sub ? '#DBEAFE' : '#F1F5F9', borderColor: currentSub === sub ? '#3B82F6' : '#E2E8F0' }]} 
+                onPress={() => setCurrentSub(sub)}
+              >
+                <Text style={[styles.chipText, currentSub === sub && styles.chipTextSelected, { color: currentSub === sub ? '#1D4ED8' : '#475569' }]}>{sub}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          <TouchableOpacity style={[styles.button, { backgroundColor: '#4F46E5', marginBottom: 20 }]} onPress={handleAddSymptom}>
+            <Text style={styles.buttonText}>+ Add Symptom</Text>
+          </TouchableOpacity>
+
+          {selectedSymptoms.length > 0 && (
+            <View style={styles.symptomsContainer}>
+              {selectedSymptoms.map(sym => (
+                <View key={sym} style={[styles.symptomChip, { backgroundColor: '#DBEAFE', borderColor: '#BFDBFE', flexDirection: 'row', alignItems: 'center' }]}>
+                  <Text style={[styles.symptomChipText, { color: '#1E40AF', marginRight: 5 }]}>{sym}</Text>
+                  <TouchableOpacity onPress={() => removeSymptom(sym)}>
+                    <Text style={{ color: '#1E3A8A', fontWeight: 'bold' }}>✕</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          )}
 
           <TouchableOpacity style={styles.button} onPress={handleSubmit} disabled={loading}>
             {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Submit Report</Text>}
