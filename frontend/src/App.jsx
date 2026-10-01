@@ -26,9 +26,12 @@ export default function App() {
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
-      if (session) fetchUserData(session.user.id);
-      else {
+      if (session) {
+        setLoading(true);
+        fetchUserData(session.user.id);
+      } else {
         setRole(null);
+        setFullName('');
         setLoading(false);
       }
     });
@@ -62,19 +65,23 @@ export default function App() {
         <Route element={session ? <Layout session={session} role={role} fullName={fullName} /> : <Navigate to="/login" replace />}>
           <Route path="/" element={
              // Role-based redirect root
+             !role ? <div className="p-8 text-center text-slate-500">Loading dashboard...</div> : 
              role === 'ASHA' ? <Navigate to="/asha" replace /> :
              <Navigate to="/dashboard" replace />
           } />
           
           <Route path="/dashboard" element={
+            !role ? <div className="p-8 text-center text-slate-500">Loading dashboard...</div> : 
             ['Doctor', 'Official', 'Admin'].includes(role) ? <Dashboard role={role} userId={session?.user?.id} /> : <Navigate to="/" replace />
           } />
 
           <Route path="/symptom-history" element={
+            !role ? <div className="p-8 text-center text-slate-500">Loading history...</div> : 
             ['Doctor', 'Official', 'Admin'].includes(role) ? <SymptomHistory role={role} userId={session?.user?.id} /> : <Navigate to="/" replace />
           } />
           
           <Route path="/asha" element={
+            !role ? <div className="p-8 text-center text-slate-500">Loading...</div> : 
             ['ASHA', 'Admin'].includes(role) ? <AshaForm /> : <Navigate to="/" replace />
           } />
           

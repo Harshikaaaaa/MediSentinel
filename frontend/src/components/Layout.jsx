@@ -72,11 +72,14 @@ export default function Layout({ session, role, fullName }) {
               
               {session && (
                 <div className="flex items-center space-x-4 border-l border-slate-200 pl-6">
-                  <div className="flex items-center space-x-2 text-sm text-slate-600 font-medium">
-                    <div className="bg-slate-200 p-1.5 rounded-full">
-                      <User className="h-4 w-4" />
+                  <div className="flex items-center space-x-3 text-slate-700">
+                    <div className="bg-blue-100 text-blue-600 p-2 rounded-full">
+                      <User className="h-5 w-5" />
                     </div>
-                    <span className="hidden sm:block">{fullName || role}</span>
+                    <div className="hidden sm:flex sm:flex-col sm:items-start leading-tight">
+                      <span className="font-bold text-sm tracking-tight">{fullName || role}</span>
+                      {fullName && <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">{role}</span>}
+                    </div>
                   </div>
                   <button 
                     onClick={handleLogout}
