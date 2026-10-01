@@ -108,6 +108,46 @@ export default function ReportScreen() {
   const [user, setUser] = useState(null);
   const [pincode, setPincode] = useState('');
   const [places, setPlaces] = useState([]);
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+
+  const [fetchingLocation, setFetchingLocation] = useState(false);
+
+  const fetchLocation = async () => {
+    setFetchingLocation(true);
+    try {
+      let { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission to access location was denied');
+        setFetchingLocation(false);
+        return;
+      }
+
+      let location = await Location.getCurrentPositionAsync({});
+      setLatitude(location.coords.latitude);
+      setLongitude(location.coords.longitude);
+
+      let reverseGeocode = await Location.reverseGeocodeAsync({
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude
+      });
+
+      if (reverseGeocode && reverseGeocode.length > 0) {
+        let loc = reverseGeocode[0];
+        if (loc.postalCode) {
+          setPincode(loc.postalCode);
+          fetchPincodeDetails(loc.postalCode);
+        } else {
+          Alert.alert('Notice', 'Could not determine Pincode from GPS. Please enter manually.');
+        }
+      } else {
+        Alert.alert('Notice', 'Could not determine location details.');
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Could not fetch location');
+    }
+    setFetchingLocation(false);
+  };
   const [selectedLocality, setSelectedLocality] = useState('');
   const [selectedState, setSelectedState] = useState('');
   const [fetchingPincode, setFetchingPincode] = useState(false);
@@ -271,6 +311,13 @@ export default function ReportScreen() {
                 disabled={fetchingPincode}
               >
                 <Text style={styles.searchBtnText}>{fetchingPincode ? '...' : 'Search'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={[styles.searchBtn, { marginLeft: 8, paddingHorizontal: 12 }]} 
+                onPress={fetchLocation} 
+                disabled={fetchingLocation}
+              >
+                {fetchingLocation ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.searchBtnText}>📍</Text>}
               </TouchableOpacity>
             </View>
 
