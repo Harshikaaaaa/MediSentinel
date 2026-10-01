@@ -95,7 +95,7 @@ export default function App() {
 
           <Route path="/ai-system" element={
             !role ? <div className="p-8 text-center text-slate-500">Loading AI system...</div> :
-            ['Doctor', 'Official', 'Admin'].includes(role) ? <AISystem /> : <Navigate to="/" replace />
+            role === 'Admin' ? <AISystem /> : <Navigate to="/" replace />
           } />
         </Route>
       </Routes>
