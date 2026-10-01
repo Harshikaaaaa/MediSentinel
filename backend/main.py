@@ -281,8 +281,8 @@ def get_users():
         raise HTTPException(status_code=500, detail="Database not configured")
         
     try:
-        # Don't return users that have been marked as deleted for the main directory
-        data = supabase.table("users").select("*").neq("status", "deleted").execute()
+        # Return all users including deleted for the admin panel restore feature
+        data = supabase.table("users").select("*").execute()
         return {"status": "success", "data": data.data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -396,7 +396,24 @@ def delete_user(user_id: str):
             # Keep the user in the database, but mark as deleted and rename
             supabase.table("users").update({"full_name": new_name, "status": "deleted"}).eq("id", user_id).execute()
         # Delete from Auth (this completely removes them from logging in)
-        supabase.auth.admin.delete_user(user_id)
+        try:
+            supabase.auth.admin.delete_user(user_id)
+        except Exception:
+            pass # User might not exist in auth (e.g. mobile app users)
+        return {"status": "success"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/users/{user_id}/restore")
+def restore_user(user_id: str):
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+    try:
+        user_data = supabase.table("users").select("full_name").eq("id", user_id).execute()
+        if user_data.data:
+            old_name = user_data.data[0]["full_name"]
+            new_name = old_name.replace("-deleted", "")
+            supabase.table("users").update({"full_name": new_name, "status": "approved"}).eq("id", user_id).execute()
         return {"status": "success"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

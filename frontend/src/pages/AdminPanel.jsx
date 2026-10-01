@@ -156,6 +156,22 @@ export default function AdminPanel() {
     }
   };
 
+  const handleRestoreUser = async (userId) => {
+    try {
+      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000'}/api/users/${userId}/restore`, {
+        method: 'POST'
+      });
+      if (res.ok) {
+        fetchData();
+      } else {
+        alert('Failed to restore user');
+      }
+    } catch (e) {
+      console.error(e);
+      alert('API Error');
+    }
+  };
+
   const handleDeleteUser = async (userId) => {
     if (!window.confirm('Are you sure you want to delete this user?')) return;
     try {
@@ -295,6 +311,12 @@ export default function AdminPanel() {
                   </span>
                 )}
               </button>
+              <button 
+                onClick={() => setActiveTab('deleted')} 
+                className={`text-lg font-semibold flex items-center ${activeTab === 'deleted' ? 'text-slate-800' : 'text-slate-400 hover:text-slate-600'}`}
+              >
+                {t('deleted_accounts', 'Deleted Accounts')}
+              </button>
             </div>
           </div>
         </div>
@@ -315,7 +337,7 @@ export default function AdminPanel() {
                   <td colSpan="4" className="text-center py-8 text-slate-500">{t('no_users_found', 'No users found in database.')}</td>
                 </tr>
               ) : (
-                users.filter(u => activeTab === 'directory' ? u.status !== 'pending' : u.status === 'pending').map(u => (
+                users.filter(u => activeTab === 'directory' ? (u.status !== 'pending' && u.status !== 'deleted') : activeTab === 'pending' ? u.status === 'pending' : u.status === 'deleted').map(u => (
                   <tr key={u.id} className="border-b border-slate-100 hover:bg-slate-50/50">
                     <td className="px-4 py-3 font-medium text-slate-800">
                       {u.full_name}
@@ -379,16 +401,27 @@ export default function AdminPanel() {
                         </div>
                       ) : (
                         <div className="flex items-center justify-between">
-                          <span className="flex items-center text-emerald-600">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span> {t('active', 'Active')}
+                          <span className={`flex items-center ${activeTab === 'deleted' ? 'text-slate-500' : 'text-emerald-600'}`}>
+                            <span className={`w-2 h-2 rounded-full mr-1.5 ${activeTab === 'deleted' ? 'bg-slate-400' : 'bg-emerald-500'}`}></span> 
+                            {activeTab === 'deleted' ? t('deleted', 'Deleted') : t('active', 'Active')}
                           </span>
-                          <button 
-                            onClick={() => handleDeleteUser(u.id)}
-                            className="text-xs bg-red-50 text-red-600 hover:bg-red-100 px-2 py-1 rounded transition-colors"
-                            title="Delete User"
-                          >
-                            {t('delete', 'Delete')}
-                          </button>
+                          {activeTab === 'deleted' ? (
+                            <button 
+                              onClick={() => handleRestoreUser(u.id)}
+                              className="text-xs bg-indigo-50 text-indigo-600 hover:bg-indigo-100 px-2 py-1 rounded transition-colors"
+                              title="Restore User"
+                            >
+                              {t('restore', 'Restore')}
+                            </button>
+                          ) : (
+                            <button 
+                              onClick={() => handleDeleteUser(u.id)}
+                              className="text-xs bg-red-50 text-red-600 hover:bg-red-100 px-2 py-1 rounded transition-colors"
+                              title="Delete User"
+                            >
+                              {t('delete', 'Delete')}
+                            </button>
+                          )}
                         </div>
                       )}
                     </td>
