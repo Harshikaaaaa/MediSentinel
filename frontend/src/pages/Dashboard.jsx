@@ -16,25 +16,23 @@ export default function Dashboard({ role, userId }) {
 
   useEffect(() => {
     const fetchData = async () => {
-      // For doctors/officials, we want to fetch the real heatmap data via backend API
       try {
-        const vRes = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/villages?user_id=${userId}`);
-        const vData = await vRes.json();
+        const baseUrl = import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000';
+        const [vRes, aRes, actRes] = await Promise.all([
+          fetch(`${baseUrl}/api/villages?user_id=${userId}`),
+          fetch(`${baseUrl}/api/alerts?user_id=${userId}`),
+          fetch(`${baseUrl}/api/activity/recent?user_id=${userId}`)
+        ]);
+        
+        const [vData, aData, actData] = await Promise.all([
+          vRes.json(), aRes.json(), actRes.json()
+        ]);
+        
         if (vData.status === 'success') setVillages(vData.data);
-
-        const aRes = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/alerts?user_id=${userId}`);
-        const aData = await aRes.json();
         if (aData.status === 'success') setAlerts(aData.data);
-      } catch (err) {
-        console.error('Failed to fetch dashboard data', err);
-      }
-
-      try {
-        const res = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/activity/recent?user_id=${userId}`);
-        const actData = await res.json();
         if (actData.status === 'success') setActivities(actData.data);
       } catch (err) {
-        console.error('Failed to fetch recent activity', err);
+        console.error('Failed to fetch dashboard data', err);
       }
     };
     fetchData();

@@ -12,20 +12,21 @@ import SymptomHistory from './pages/SymptomHistory';
 export default function App() {
   const [session, setSession] = useState(null);
   const [role, setRole] = useState(null);
+  const [fullName, setFullName] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     // Check active session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
-      if (session) fetchRole(session.user.id);
+      if (session) fetchUserData(session.user.id);
       else setLoading(false);
     });
 
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
-      if (session) fetchRole(session.user.id);
+      if (session) fetchUserData(session.user.id);
       else {
         setRole(null);
         setLoading(false);
@@ -35,10 +36,11 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
-  const fetchRole = async (userId) => {
+  const fetchUserData = async (userId) => {
     try {
-      const { data } = await supabase.from('users').select('role').eq('id', userId).single();
+      const { data } = await supabase.from('users').select('role, full_name').eq('id', userId).single();
       setRole(data?.role || 'ASHA');
+      setFullName(data?.full_name || '');
     } catch (error) {
       console.error("Error fetching role:", error);
     } finally {
@@ -57,11 +59,10 @@ export default function App() {
         <Route path="/login" element={!session ? <Login /> : <Navigate to="/" replace />} />
         
         {/* Protected Routes */}
-        <Route element={session ? <Layout session={session} role={role} /> : <Navigate to="/login" replace />}>
+        <Route element={session ? <Layout session={session} role={role} fullName={fullName} /> : <Navigate to="/login" replace />}>
           <Route path="/" element={
              // Role-based redirect root
              role === 'ASHA' ? <Navigate to="/asha" replace /> :
-             role === 'Admin' ? <Navigate to="/admin" replace /> :
              <Navigate to="/dashboard" replace />
           } />
           

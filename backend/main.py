@@ -395,11 +395,8 @@ def delete_user(user_id: str):
             new_name = f"{old_name}-deleted"
             # Keep the user in the database, but mark as deleted and rename
             supabase.table("users").update({"full_name": new_name, "status": "deleted"}).eq("id", user_id).execute()
-        # Delete from Auth (this completely removes them from logging in)
-        try:
-            supabase.auth.admin.delete_user(user_id)
-        except Exception:
-            pass # User might not exist in auth (e.g. mobile app users)
+        # We don't delete from Auth anymore because we want to be able to restore them.
+        # Instead, the frontend/backend checks their 'status' == 'deleted'.
         return {"status": "success"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -474,8 +471,24 @@ def asha_register(req: AshRegisterRequest):
     elif len(phone) == 12 and phone.startswith("91"):
          phone = f"+91 {phone[2:7]} {phone[7:]}"
 
-    import uuid
-    user_id = str(uuid.uuid4())
+    # Extract clean 10 digit phone number to generate a phantom email
+    clean_phone = "".join(filter(str.isdigit, phone))
+    if len(clean_phone) > 10: clean_phone = clean_phone[-10:]
+    phantom_email = f"{clean_phone}@medisentinel.in"
+    
+    try:
+        # Register in Supabase Auth so they can log into the web dashboard
+        auth_res = supabase.auth.admin.create_user({
+            "email": phantom_email,
+            "password": req.password,
+            "email_confirm": True
+        })
+        user_id = auth_res.user.id
+    except Exception as e:
+        # If email exists (e.g., they already registered), we can try to fetch their ID, 
+        # or just fail the registration
+        print("Auth creation failed, maybe already exists:", e)
+        raise HTTPException(status_code=400, detail="Phone number already registered")
 
     import base64
     

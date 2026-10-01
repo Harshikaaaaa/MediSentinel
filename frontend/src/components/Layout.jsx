@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Activity, LogOut, Globe, User, Map as MapIcon, FileText, Settings, List } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 
-export default function Layout({ session, role }) {
+export default function Layout({ session, role, fullName }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
@@ -76,7 +76,7 @@ export default function Layout({ session, role }) {
                     <div className="bg-slate-200 p-1.5 rounded-full">
                       <User className="h-4 w-4" />
                     </div>
-                    <span className="hidden sm:block">{role}</span>
+                    <span className="hidden sm:block">{fullName || role}</span>
                   </div>
                   <button 
                     onClick={handleLogout}

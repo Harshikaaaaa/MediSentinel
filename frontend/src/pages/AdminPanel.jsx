@@ -56,12 +56,17 @@ export default function AdminPanel() {
 
   const fetchData = async () => {
     try {
-      const uRes = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/users`);
-      const uData = await uRes.json();
+      const baseUrl = import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000';
+      const [uRes, vRes] = await Promise.all([
+        fetch(`${baseUrl}/api/users`),
+        fetch(`${baseUrl}/api/villages`)
+      ]);
+      
+      const [uData, vData] = await Promise.all([
+        uRes.json(), vRes.json()
+      ]);
+      
       if (uData.status === 'success') setUsers(uData.data);
-
-      const vRes = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/villages`);
-      const vData = await vRes.json();
       if (vData.status === 'success') setVillages(vData.data);
     } catch (err) {
       console.error('Failed to fetch admin data', err);

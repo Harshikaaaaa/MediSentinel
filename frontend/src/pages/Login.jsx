@@ -15,8 +15,14 @@ export default function Login() {
     setLoading(true);
     setError(null);
 
+    let finalEmail = email.trim();
+    const digitOnly = finalEmail.replace(/\D/g, '');
+    if (digitOnly.length >= 10 && !finalEmail.includes('@')) {
+      finalEmail = `${digitOnly.slice(-10)}@medisentinel.in`;
+    }
+
     const { data, error } = await supabase.auth.signInWithPassword({
-      email,
+      email: finalEmail,
       password,
     });
 
@@ -30,9 +36,16 @@ export default function Login() {
       // Fetch user role
       const { data: userData } = await supabase
         .from('users')
-        .select('role')
+        .select('role, status')
         .eq('id', data.session.user.id)
         .single();
+        
+      if (userData?.status === 'deleted' || userData?.status === 'rejected') {
+        await supabase.auth.signOut();
+        setError('This account has been disabled.');
+        setLoading(false);
+        return;
+      }
         
       const role = userData?.role || 'ASHA';
       
@@ -61,18 +74,18 @@ export default function Login() {
 
         <form onSubmit={handleLogin} className="space-y-5">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">Email or Phone Number</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <Mail className="h-5 w-5 text-slate-400" />
               </div>
               <input
-                type="email"
+                type="text"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="pl-10 w-full border border-slate-300 rounded-lg shadow-sm py-2.5 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                placeholder="doctor@medisentinel.in"
+                placeholder="doctor@medisentinel.in or 9876543210"
               />
             </div>
           </div>
