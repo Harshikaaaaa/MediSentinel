@@ -66,11 +66,11 @@ export default function App() {
           } />
           
           <Route path="/dashboard" element={
-            ['Doctor', 'Official', 'Admin'].includes(role) ? <Dashboard role={role} /> : <Navigate to="/" replace />
+            ['Doctor', 'Official', 'Admin'].includes(role) ? <Dashboard role={role} userId={session?.user?.id} /> : <Navigate to="/" replace />
           } />
 
           <Route path="/symptom-history" element={
-            ['Doctor', 'Official', 'Admin'].includes(role) ? <SymptomHistory role={role} /> : <Navigate to="/" replace />
+            ['Doctor', 'Official', 'Admin'].includes(role) ? <SymptomHistory role={role} userId={session?.user?.id} /> : <Navigate to="/" replace />
           } />
           
           <Route path="/asha" element={

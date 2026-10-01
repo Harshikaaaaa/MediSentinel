@@ -137,55 +137,130 @@ def report_symptom(report: SymptomReport):
 
 
 @app.get("/api/villages")
-def get_villages():
+def get_villages(user_id: Optional[str] = None):
     if not supabase:
         raise HTTPException(status_code=500, detail="Database not configured")
         
     try:
-        data = supabase.table("villages").select("*").execute()
+        query = supabase.table("villages").select("*")
+        user = _get_user_filter(user_id)
+        if user and user.get("role") == "Doctor":
+            pincodes_str = user.get("pincode") or user.get("assigned_district") or ""
+            pincodes = [p.strip() for p in pincodes_str.split(",") if p.strip()]
+            if pincodes:
+                query = query.in_("district", pincodes)
+            else:
+                return {"status": "success", "data": []}
+        data = query.execute()
         return {"status": "success", "data": data.data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+
+def _get_user_filter(user_id: Optional[str]):
+    if not user_id or not supabase:
+        return None
+    user_data = supabase.table("users").select("role, pincode, assigned_district").eq("id", user_id).execute()
+    if user_data.data:
+        return user_data.data[0]
+    return None
 
 @app.get("/api/alerts")
-def get_alerts():
+def get_alerts(user_id: Optional[str] = None):
     if not supabase:
         raise HTTPException(status_code=500, detail="Database not configured")
         
     try:
-        data = supabase.table("alerts").select("*").eq("status", "Active").execute()
+        query = supabase.table("alerts").select("*").eq("status", "Active")
+        user = _get_user_filter(user_id)
+        if user and user.get("role") == "Doctor":
+            pincodes_str = user.get("pincode") or user.get("assigned_district") or ""
+            pincodes = [p.strip() for p in pincodes_str.split(",") if p.strip()]
+            if pincodes:
+                v_data = supabase.table("villages").select("id").in_("district", pincodes).execute()
+                v_ids = [v["id"] for v in v_data.data]
+                if v_ids:
+                    query = query.in_("village_id", v_ids)
+                else:
+                    return {"status": "success", "data": []} # No villages for this pincode, so no alerts
+        data = query.execute()
         return {"status": "success", "data": data.data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 
+class CreateAlertRequest(BaseModel):
+    village_id: int
+    symptom: str
+    case_count: int
+    status: str = "Active"
+
+@app.post("/api/alerts")
+def create_alert(req: CreateAlertRequest):
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+    try:
+        data = supabase.table("alerts").insert({
+            "village_id": req.village_id,
+            "symptom": req.symptom,
+            "case_count": req.case_count,
+            "status": req.status
+        }).execute()
+        return {"status": "success", "data": data.data}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 @app.get("/api/activity/recent")
-def get_recent_activity():
+def get_recent_activity(user_id: Optional[str] = None):
     if not supabase:
         raise HTTPException(status_code=500, detail="Database not configured")
         
     try:
-        # Join symptom_reports with users and villages
-        data = supabase.table("symptom_reports") \
-            .select("id, symptom, severity, age_group, gender, created_at, users(full_name, role), villages(name, district, state)") \
+        query = supabase.table("symptom_reports") \
+            .select("id, symptom, severity, age_group, gender, created_at, village_id, users(full_name, role), villages(name, district, state)") \
             .order("created_at", desc=True) \
-            .limit(9) \
-            .execute()
+            .limit(9)
+            
+        user = _get_user_filter(user_id)
+        if user and user.get("role") == "Doctor":
+            pincodes_str = user.get("pincode") or user.get("assigned_district") or ""
+            pincodes = [p.strip() for p in pincodes_str.split(",") if p.strip()]
+            if pincodes:
+                v_data = supabase.table("villages").select("id").in_("district", pincodes).execute()
+                v_ids = [v["id"] for v in v_data.data]
+                if v_ids:
+                    query = query.in_("village_id", v_ids)
+                else:
+                    return {"status": "success", "data": []}
+        
+        data = query.execute()
         return {"status": "success", "data": data.data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/api/reports")
-def get_all_reports():
+def get_all_reports(user_id: Optional[str] = None):
     if not supabase:
         raise HTTPException(status_code=500, detail="Database not configured")
     try:
-        data = supabase.table("symptom_reports") \
-            .select("id, symptom, severity, age_group, gender, created_at, reported_via, users(full_name, role), villages(name, district, state)") \
-            .order("created_at", desc=True) \
-            .execute()
+        query = supabase.table("symptom_reports") \
+            .select("id, symptom, severity, age_group, gender, created_at, reported_via, village_id, users(full_name, role), villages(name, district, state)") \
+            .order("created_at", desc=True)
+            
+        user = _get_user_filter(user_id)
+        if user and user.get("role") == "Doctor":
+            pincodes_str = user.get("pincode") or user.get("assigned_district") or ""
+            pincodes = [p.strip() for p in pincodes_str.split(",") if p.strip()]
+            if pincodes:
+                v_data = supabase.table("villages").select("id").in_("district", pincodes).execute()
+                v_ids = [v["id"] for v in v_data.data]
+                if v_ids:
+                    query = query.in_("village_id", v_ids)
+                else:
+                    return {"status": "success", "data": []}
+                    
+        data = query.execute()
         return {"status": "success", "data": data.data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -283,6 +358,19 @@ def create_user(req: CreateUserRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+class UpdatePincodeRequest(BaseModel):
+    pincodes: str
+
+@app.put("/api/users/{user_id}/pincodes")
+def update_user_pincodes(user_id: str, req: UpdatePincodeRequest):
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+    try:
+        supabase.table("users").update({"pincode": req.pincodes, "assigned_district": req.pincodes}).eq("id", user_id).execute()
+        return {"status": "success"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 @app.put("/api/users/{user_id}/status")
 def update_user_status(user_id: str, req: UpdateUserStatusRequest):
     if not supabase:
@@ -318,7 +406,7 @@ def check_telegram_auth(chat_id: str):
     if not supabase:
         raise HTTPException(status_code=500, detail="Database not configured")
     try:
-        data = supabase.table("users").select("id, status, full_name, village").eq("telegram_chat_id", chat_id).execute()
+        data = supabase.table("users").select("id, status, full_name, village, role").eq("telegram_chat_id", chat_id).execute()
         if data.data:
             return {"authenticated": True, "user": data.data[0]}
         return {"authenticated": False}

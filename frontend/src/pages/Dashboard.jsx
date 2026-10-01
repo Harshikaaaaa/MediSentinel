@@ -5,21 +5,24 @@ import { supabase } from '../lib/supabaseClient';
 import { useTranslation } from 'react-i18next';
 import 'leaflet/dist/leaflet.css';
 
-export default function Dashboard({ role }) {
+export default function Dashboard({ role, userId }) {
   const { t } = useTranslation();
   const [villages, setVillages] = useState([]);
   const [alerts, setAlerts] = useState([]);
+  const [showRaiseAlert, setShowRaiseAlert] = useState(false);
+  const [newAlertVillage, setNewAlertVillage] = useState('');
+  const [newAlertSymptom, setNewAlertSymptom] = useState('');
   const [activities, setActivities] = useState([]);
 
   useEffect(() => {
     const fetchData = async () => {
       // For doctors/officials, we want to fetch the real heatmap data via backend API
       try {
-        const vRes = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/villages`);
+        const vRes = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/villages?user_id=${userId}`);
         const vData = await vRes.json();
         if (vData.status === 'success') setVillages(vData.data);
 
-        const aRes = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/alerts`);
+        const aRes = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/alerts?user_id=${userId}`);
         const aData = await aRes.json();
         if (aData.status === 'success') setAlerts(aData.data);
       } catch (err) {
@@ -27,7 +30,7 @@ export default function Dashboard({ role }) {
       }
 
       try {
-        const res = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/activity/recent`);
+        const res = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/activity/recent?user_id=${userId}`);
         const actData = await res.json();
         if (actData.status === 'success') setActivities(actData.data);
       } catch (err) {
@@ -51,6 +54,34 @@ export default function Dashboard({ role }) {
         return idx === 0 ? t(`sym_${key}`, s) : t(`sub_${key}`, s);
       }).join(' - ');
     }).join(', ');
+  };
+
+  const handleRaiseAlert = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/alerts`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          village_id: parseInt(newAlertVillage),
+          symptom: newAlertSymptom,
+          case_count: 1,
+          status: 'Active'
+        })
+      });
+      if (res.ok) {
+        alert('Alert raised successfully');
+        setShowRaiseAlert(false);
+        // Refresh alerts
+        const aRes = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/alerts?user_id=${userId}`);
+        const aData = await aRes.json();
+        if (aData.status === 'success') setAlerts(aData.data);
+      }
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   return (
@@ -112,12 +143,39 @@ export default function Dashboard({ role }) {
 
       {/* Alerts Panel */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col h-[680px]">
-        <div className="flex items-center space-x-3 mb-6">
-          <div className="bg-red-100 p-2 rounded-lg">
-            <AlertTriangle className="h-5 w-5 text-red-700" />
+        <div className="flex justify-between items-center mb-6">
+          <div className="flex items-center space-x-3">
+            <div className="bg-red-100 p-2 rounded-lg">
+              <AlertTriangle className="h-5 w-5 text-red-700" />
+            </div>
+            <h2 className="text-lg font-semibold text-slate-800">{t('active_alerts', 'Active Alerts')} ({alerts.length})</h2>
           </div>
-          <h2 className="text-lg font-semibold text-slate-800">{t('active_alerts', 'Active Alerts')} ({alerts.length})</h2>
+          {['Doctor', 'Admin'].includes(role) && (
+            <button onClick={() => setShowRaiseAlert(!showRaiseAlert)} className="text-xs bg-red-600 text-white px-3 py-1.5 rounded-lg hover:bg-red-700 font-medium">
+              + Raise Alert
+            </button>
+          )}
         </div>
+
+        {showRaiseAlert && (
+          <form onSubmit={handleRaiseAlert} className="mb-4 p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Select Village</label>
+              <select required value={newAlertVillage} onChange={e => setNewAlertVillage(e.target.value)} className="w-full text-sm border-slate-300 rounded-md py-1.5">
+                <option value="">-- Select Location --</option>
+                {villages.map(v => <option key={v.id} value={v.id}>{v.name}, {v.district}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Symptom/Disease</label>
+              <input required type="text" value={newAlertSymptom} onChange={e => setNewAlertSymptom(e.target.value)} className="w-full text-sm border-slate-300 rounded-md py-1.5" placeholder="e.g. Dengue" />
+            </div>
+            <div className="flex space-x-2 pt-1">
+              <button type="submit" className="flex-1 bg-red-600 text-white text-xs py-2 rounded-md font-medium hover:bg-red-700">Submit Alert</button>
+              <button type="button" onClick={() => setShowRaiseAlert(false)} className="flex-1 bg-slate-200 text-slate-700 text-xs py-2 rounded-md font-medium hover:bg-slate-300">Cancel</button>
+            </div>
+          </form>
+        )}
         
         <div className="flex-1 overflow-y-auto pr-2 space-y-4">
           {alerts.length === 0 ? (

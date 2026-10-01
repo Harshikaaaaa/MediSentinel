@@ -90,7 +90,11 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
         async with httpx.AsyncClient() as client:
             resp = await client.get(f"{BACKEND_URL}/api/telegram/auth/{chat_id}")
             if resp.status_code == 200 and resp.json().get("authenticated"):
-                context.user_data["user"] = resp.json().get("user")
+                user = resp.json().get("user")
+                if user.get("role") != "ASHA":
+                    await update.message.reply_text("This bot is specifically for ASHA Workers to report symptoms. Please use the Web Dashboard for Doctor/Admin functionality.")
+                    return ConversationHandler.END
+                context.user_data["user"] = user
                 return await show_language_options(update, context)
     except Exception as e:
         logging.error(f"Auth check error: {e}")
@@ -115,7 +119,11 @@ async def contact_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             resp = await client.post(f"{BACKEND_URL}/api/telegram/auth", json={"chat_id": chat_id, "phone_number": contact.phone_number})
             if resp.status_code == 200:
                 data = resp.json()
-                context.user_data["user"] = data.get("user")
+                user = data.get("user")
+                if user.get("role") != "ASHA":
+                    await update.message.reply_text("Authentication successful, but this bot is specifically for ASHA Workers. Please use the Web Dashboard.", reply_markup=ReplyKeyboardRemove())
+                    return ConversationHandler.END
+                context.user_data["user"] = user
                 await update.message.reply_text("Authentication successful!", reply_markup=ReplyKeyboardRemove())
                 return await show_language_options(update, context)
             elif resp.status_code == 403:

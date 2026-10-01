@@ -8,6 +8,8 @@ export default function AdminPanel() {
   const [users, setUsers] = useState([]);
   const [villages, setVillages] = useState([]);
   const [activeTab, setActiveTab] = useState('directory');
+  const [editingPincodeUserId, setEditingPincodeUserId] = useState(null);
+  const [tempPincodes, setTempPincodes] = useState('');
   
   // New User Form State
   const [email, setEmail] = useState('');
@@ -128,6 +130,25 @@ export default function AdminPanel() {
         fetchData();
       } else {
         alert('Failed to update status');
+      }
+    } catch (e) {
+      console.error(e);
+      alert('API Error');
+    }
+  };
+
+  const handleSavePincodes = async (userId) => {
+    try {
+      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000'}/api/users/${userId}/pincodes`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pincodes: tempPincodes })
+      });
+      if (res.ok) {
+        setEditingPincodeUserId(null);
+        fetchData();
+      } else {
+        alert('Failed to update pincodes');
       }
     } catch (e) {
       console.error(e);
@@ -323,6 +344,22 @@ export default function AdminPanel() {
                       {u.role === 'ASHA' ? 
                         (villages.find(v => v.id.toString() === u.village)?.name || `Village ID: ${u.village}`) 
                         : u.role === 'Admin' ? 'System Admin' 
+                        : u.role === 'Doctor' ? (
+                          editingPincodeUserId === u.id ? (
+                            <div className="flex items-center space-x-1">
+                              <input type="text" value={tempPincodes} onChange={e => setTempPincodes(e.target.value)} className="border-slate-300 rounded px-2 py-1 text-xs w-32" placeholder="e.g. 636001,636002" />
+                              <button onClick={() => handleSavePincodes(u.id)} className="text-xs bg-indigo-100 text-indigo-700 px-2 py-1 rounded hover:bg-indigo-200">Save</button>
+                              <button onClick={() => setEditingPincodeUserId(null)} className="text-xs bg-slate-100 text-slate-700 px-2 py-1 rounded hover:bg-slate-200">Cancel</button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center space-x-2">
+                              <span>{u.pincode || u.assigned_district || 'None'}</span>
+                              <button onClick={() => { setEditingPincodeUserId(u.id); setTempPincodes(u.pincode || u.assigned_district || ''); }} className="text-xs text-indigo-600 underline">
+                                Edit
+                              </button>
+                            </div>
+                          )
+                        )
                         : u.assigned_district || 'District-Wide'}
                     </td>
                     <td className="px-4 py-3">

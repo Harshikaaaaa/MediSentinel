@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { FileText, Trash2, Search, Filter } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-export default function SymptomHistory({ role }) {
+export default function SymptomHistory({ role, userId }) {
   const { t } = useTranslation();
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -12,7 +12,7 @@ export default function SymptomHistory({ role }) {
 
   const fetchReports = async () => {
     try {
-      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000'}/api/reports`);
+      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000'}/api/reports?user_id=${userId}`);
       const data = await res.json();
       if (data.status === 'success') setReports(data.data);
     } catch (e) {
