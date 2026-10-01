@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabaseClient';
 import { useTranslation } from 'react-i18next';
 import 'leaflet/dist/leaflet.css';
 
-export default function Dashboard({ role, userId }) {
+export default function Dashboard({ role, userId, assignedPincodes }) {
   const { t } = useTranslation();
   const [villages, setVillages] = useState([]);
   const [alerts, setAlerts] = useState([]);
@@ -38,10 +38,37 @@ export default function Dashboard({ role, userId }) {
     fetchData();
   }, []);
 
-  const getColor = (alertCount) => {
-    if (alertCount > 5) return 'red';
-    if (alertCount > 0) return 'orange';
-    return 'green';
+  const getVillageMarkerStyle = (villageAlerts, userId) => {
+    if (villageAlerts.length === 0) return { color: 'green', fillColor: 'green', fillOpacity: 0 };
+    
+    const hasHigh = villageAlerts.some(a => a.status === 'High');
+    const hasLow = villageAlerts.some(a => a.status === 'Low');
+    const hasWarning = villageAlerts.some(a => a.status === 'Warning');
+    const hasManual = villageAlerts.some(a => a.status === 'Active');
+    const hasMyManual = villageAlerts.some(a => a.status === 'Active' && a.created_by === userId);
+    
+    // Default to green
+    let color = 'green';
+    let fillOpacity = 0;
+    
+    if (hasHigh) {
+      color = 'red';
+      fillOpacity = 0.7;
+    } else if (hasMyManual) {
+      color = 'red';
+      fillOpacity = 0.7;
+    } else if (hasManual) {
+      color = 'red';
+      fillOpacity = 0;
+    } else if (hasLow) {
+      color = 'orange';
+      fillOpacity = 0.7;
+    } else if (hasWarning) {
+      color = 'orange';
+      fillOpacity = 0;
+    }
+    
+    return { color, fillColor: color, fillOpacity };
   };
 
   const translateSymptom = (symStr) => {
@@ -66,7 +93,8 @@ export default function Dashboard({ role, userId }) {
           village_id: parseInt(newAlertVillage),
           symptom: newAlertSymptom,
           case_count: 1,
-          status: 'Active'
+          status: 'Active',
+          created_by: userId
         })
       });
       if (res.ok) {
@@ -82,8 +110,36 @@ export default function Dashboard({ role, userId }) {
     }
   };
 
+  const handleDeleteAlert = async (alertId) => {
+    if (!window.confirm('Are you sure you want to delete this alert?')) return;
+    try {
+      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/alerts/${alertId}?user_id=${userId}`, {
+        method: 'DELETE'
+      });
+      if (res.ok) {
+        setAlerts(alerts.filter(a => a.id !== alertId));
+      } else {
+        const data = await res.json();
+        alert(data.detail || 'Failed to delete alert');
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-6">
+      {role === 'Doctor' && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-2 flex items-center shadow-sm">
+          <MapIcon className="text-blue-500 w-6 h-6 mr-3" />
+          <div>
+             <h3 className="text-blue-800 font-semibold text-sm">Monitoring Areas (Pincodes)</h3>
+             <p className="text-blue-600 text-xs mt-1">
+               {assignedPincodes || 'Loading assigned zones or no zones assigned yet.'}
+             </p>
+          </div>
+        </div>
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Heatmap Area */}
       <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -108,11 +164,7 @@ export default function Dashboard({ role, userId }) {
                 <CircleMarker
                   key={v.id}
                   center={[v.latitude, v.longitude]}
-                  pathOptions={{ 
-                    color: getColor(villageAlerts.length), 
-                    fillColor: getColor(villageAlerts.length), 
-                    fillOpacity: 0.7 
-                  }}
+                  pathOptions={getVillageMarkerStyle(villageAlerts, userId)}
                   radius={12}
                 >
                   <Popup>
@@ -197,11 +249,18 @@ export default function Dashboard({ role, userId }) {
                   <p className="text-sm text-slate-600 mt-1">
                     {t('threshold_breached', 'Threshold breached')}: <strong>{alert.case_count} {t('cases', 'cases')}</strong> {t('cases_reported_7_days', 'reported in 7 days')}.
                   </p>
-                  {['Doctor', 'Admin'].includes(role) && (
-                    <button className="mt-3 text-sm text-blue-600 font-medium hover:text-blue-800 transition-colors">
-                      {t('acknowledge', 'Acknowledge')} &rarr;
-                    </button>
-                  )}
+                  <div className="mt-3 flex gap-4">
+                    {['Doctor', 'Admin'].includes(role) && (
+                      <button className="text-sm text-blue-600 font-medium hover:text-blue-800 transition-colors">
+                        {t('acknowledge', 'Acknowledge')} &rarr;
+                      </button>
+                    )}
+                    {(role === 'Admin' || (role === 'Doctor' && alert.created_by === userId)) && (
+                      <button onClick={() => handleDeleteAlert(alert.id)} className="text-sm text-red-600 font-medium hover:text-red-800 transition-colors">
+                        Delete
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })

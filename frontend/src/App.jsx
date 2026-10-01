@@ -13,6 +13,7 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [role, setRole] = useState(null);
   const [fullName, setFullName] = useState('');
+  const [assignedPincodes, setAssignedPincodes] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -41,9 +42,10 @@ export default function App() {
 
   const fetchUserData = async (userId) => {
     try {
-      const { data } = await supabase.from('users').select('role, full_name').eq('id', userId).single();
+      const { data } = await supabase.from('users').select('role, full_name, pincode, assigned_district').eq('id', userId).single();
       setRole(data?.role || 'ASHA');
       setFullName(data?.full_name || '');
+      setAssignedPincodes(data?.pincode || data?.assigned_district || '');
     } catch (error) {
       console.error("Error fetching role:", error);
     } finally {
@@ -72,7 +74,7 @@ export default function App() {
           
           <Route path="/dashboard" element={
             !role ? <div className="p-8 text-center text-slate-500">Loading dashboard...</div> : 
-            ['Doctor', 'Official', 'Admin'].includes(role) ? <Dashboard role={role} userId={session?.user?.id} /> : <Navigate to="/" replace />
+            ['Doctor', 'Official', 'Admin'].includes(role) ? <Dashboard role={role} userId={session?.user?.id} assignedPincodes={assignedPincodes} /> : <Navigate to="/" replace />
           } />
 
           <Route path="/symptom-history" element={

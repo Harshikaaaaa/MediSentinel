@@ -107,7 +107,7 @@ def report_symptom(report: SymptomReport):
                         pass
                 new_v = supabase.table("villages").insert({
                     "name": report.village_info.name,
-                    "district": report.village_info.state, 
+                    "district": getattr(report, 'pincode', report.village_info.state), 
                     "state": report.village_info.state,
                     "latitude": lat or 20.5937,
                     "longitude": lon or 78.9629,
@@ -145,10 +145,9 @@ def get_villages(user_id: Optional[str] = None):
         query = supabase.table("villages").select("*")
         user = _get_user_filter(user_id)
         if user and user.get("role") == "Doctor":
-            pincodes_str = user.get("pincode") or user.get("assigned_district") or ""
-            pincodes = [p.strip() for p in pincodes_str.split(",") if p.strip()]
-            if pincodes:
-                query = query.in_("district", pincodes)
+            v_ids = _get_doctor_village_ids(supabase, user)
+            if v_ids:
+                query = query.in_("id", v_ids)
             else:
                 return {"status": "success", "data": []}
         data = query.execute()
@@ -156,6 +155,13 @@ def get_villages(user_id: Optional[str] = None):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+
+@app.get("/api/fix_villages")
+def fix_villages():
+    if supabase:
+        supabase.table("villages").update({"district": "Salem, 636001"}).eq("name", "Salem Fort").execute()
+        supabase.table("villages").update({"district": "Coimbatore, 641006"}).eq("name", "Coimbatore Tidel Park").execute()
+    return {"status": "fixed"}
 
 def _get_user_filter(user_id: Optional[str]):
     if not user_id or not supabase:
@@ -165,24 +171,35 @@ def _get_user_filter(user_id: Optional[str]):
         return user_data.data[0]
     return None
 
+def _get_doctor_village_ids(supabase_client, user):
+    pincodes_str = user.get("pincode") or user.get("assigned_district") or ""
+    pincodes = [p.strip().lower() for p in pincodes_str.split(",") if p.strip()]
+    if not pincodes:
+        return []
+    v_data = supabase_client.table("villages").select("id, district, name").execute()
+    matched = []
+    for v in v_data.data:
+        v_dist = (v.get("district") or "").lower()
+        v_name = (v.get("name") or "").lower()
+        if any(p in v_dist or p in v_name for p in pincodes):
+            matched.append(v["id"])
+    return matched
+
 @app.get("/api/alerts")
 def get_alerts(user_id: Optional[str] = None):
     if not supabase:
         raise HTTPException(status_code=500, detail="Database not configured")
         
     try:
-        query = supabase.table("alerts").select("*").eq("status", "Active")
+        query = supabase.table("alerts").select("*")
         user = _get_user_filter(user_id)
         if user and user.get("role") == "Doctor":
-            pincodes_str = user.get("pincode") or user.get("assigned_district") or ""
-            pincodes = [p.strip() for p in pincodes_str.split(",") if p.strip()]
-            if pincodes:
-                v_data = supabase.table("villages").select("id").in_("district", pincodes).execute()
-                v_ids = [v["id"] for v in v_data.data]
-                if v_ids:
-                    query = query.in_("village_id", v_ids)
-                else:
-                    return {"status": "success", "data": []} # No villages for this pincode, so no alerts
+            v_ids = _get_doctor_village_ids(supabase, user)
+            v_ids_str = ",".join(map(str, v_ids)) if v_ids else "0"
+            # Nationwide manual/high outbreaks + everything in their pincode
+            query = query.or_(f"village_id.in.({v_ids_str}),status.eq.Active,status.eq.High")
+        elif user and user.get("role") == "ASHA":
+            query = query.eq("status", "Active")
         data = query.execute()
         return {"status": "success", "data": data.data}
     except Exception as e:
@@ -194,6 +211,7 @@ class CreateAlertRequest(BaseModel):
     symptom: str
     case_count: int
     status: str = "Active"
+    created_by: Optional[str] = None
 
 @app.post("/api/alerts")
 def create_alert(req: CreateAlertRequest):
@@ -204,9 +222,37 @@ def create_alert(req: CreateAlertRequest):
             "village_id": req.village_id,
             "symptom": req.symptom,
             "case_count": req.case_count,
-            "status": req.status
+            "status": req.status,
+            "created_by": req.created_by
         }).execute()
         return {"status": "success", "data": data.data}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.delete("/api/alerts/{alert_id}")
+def delete_alert(alert_id: int, user_id: str):
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+    try:
+        # Verify permissions
+        user = _get_user_filter(user_id)
+        if not user:
+            raise HTTPException(status_code=401, detail="Unauthorized")
+            
+        if user.get("role") == "Admin":
+            supabase.table("alerts").delete().eq("id", alert_id).execute()
+        elif user.get("role") == "Doctor":
+            # Only delete if created by them
+            alert = supabase.table("alerts").select("created_by").eq("id", alert_id).execute()
+            if not alert.data or alert.data[0].get("created_by") != user_id:
+                raise HTTPException(status_code=403, detail="You can only delete alerts you created")
+            supabase.table("alerts").delete().eq("id", alert_id).execute()
+        else:
+            raise HTTPException(status_code=403, detail="Forbidden")
+            
+        return {"status": "success"}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -223,15 +269,11 @@ def get_recent_activity(user_id: Optional[str] = None):
             
         user = _get_user_filter(user_id)
         if user and user.get("role") == "Doctor":
-            pincodes_str = user.get("pincode") or user.get("assigned_district") or ""
-            pincodes = [p.strip() for p in pincodes_str.split(",") if p.strip()]
-            if pincodes:
-                v_data = supabase.table("villages").select("id").in_("district", pincodes).execute()
-                v_ids = [v["id"] for v in v_data.data]
-                if v_ids:
-                    query = query.in_("village_id", v_ids)
-                else:
-                    return {"status": "success", "data": []}
+            v_ids = _get_doctor_village_ids(supabase, user)
+            if v_ids:
+                query = query.in_("village_id", v_ids)
+            else:
+                return {"status": "success", "data": []}
         
         data = query.execute()
         return {"status": "success", "data": data.data}
@@ -250,15 +292,11 @@ def get_all_reports(user_id: Optional[str] = None):
             
         user = _get_user_filter(user_id)
         if user and user.get("role") == "Doctor":
-            pincodes_str = user.get("pincode") or user.get("assigned_district") or ""
-            pincodes = [p.strip() for p in pincodes_str.split(",") if p.strip()]
-            if pincodes:
-                v_data = supabase.table("villages").select("id").in_("district", pincodes).execute()
-                v_ids = [v["id"] for v in v_data.data]
-                if v_ids:
-                    query = query.in_("village_id", v_ids)
-                else:
-                    return {"status": "success", "data": []}
+            v_ids = _get_doctor_village_ids(supabase, user)
+            if v_ids:
+                query = query.in_("village_id", v_ids)
+            else:
+                return {"status": "success", "data": []}
                     
         data = query.execute()
         return {"status": "success", "data": data.data}
@@ -350,7 +388,8 @@ def create_user(req: CreateUserRequest):
             "full_name": req.full_name,
             "role": req.role,
             "village": vid,
-            "assigned_district": req.assigned_district
+            "assigned_district": req.assigned_district,
+            "pincode": req.pincode
         }).execute()
         
         return {"status": "success", "user_id": user_id}
