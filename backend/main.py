@@ -359,6 +359,7 @@ class AshRegisterRequest(BaseModel):
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     id_proof_url: str
+    role: Optional[str] = "ASHA"
 
 @app.post("/api/asha/register")
 def asha_register(req: AshRegisterRequest):
@@ -394,7 +395,8 @@ def asha_register(req: AshRegisterRequest):
 
     data = {
         "id": user_id,
-        "role": "ASHA",
+        "role": req.role,
+
         "full_name": req.full_name,
         "phone_number": phone,
         "password": req.password,

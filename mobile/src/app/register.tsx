@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 
 export default function RegisterScreen() {
+  const [role, setRole] = useState('ASHA');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -108,6 +109,10 @@ export default function RegisterScreen() {
     }
 
     try {
+      // For Doctors, they might not register with /api/asha/register but for now we'll pass role or use a single unified register logic.
+      // Since the API expects an ASHA worker (though main.py has logic for role='ASHA' and 'Doctor'), wait... the backend /api/asha/register has role fixed to 'ASHA' in main.py.
+      // Let's call /api/users instead to create the user, but wait, the backend has /api/asha/register.
+      // Let's pass the role to /api/asha/register.
       const response = await fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL}/api/asha/register`, {
         method: 'POST',
         headers: {
@@ -122,6 +127,7 @@ export default function RegisterScreen() {
           latitude: latitude,
           longitude: longitude,
           id_proof_url: idProofUrl,
+          role: role,
         }),
       });
 
@@ -149,8 +155,23 @@ export default function RegisterScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.card}>
-        <Text style={styles.title}>Register as ASHA</Text>
+        <Text style={styles.title}>{role === 'Doctor' ? 'District Doctor Registration' : 'ASHA Worker Registration'}</Text>
         <Text style={styles.subtitle}>Join MediSentinel network</Text>
+
+        <View style={styles.roleContainer}>
+          <TouchableOpacity 
+            style={[styles.roleButton, role === 'ASHA' && styles.roleButtonActive]}
+            onPress={() => setRole('ASHA')}
+          >
+            <Text style={[styles.roleText, role === 'ASHA' && styles.roleTextActive]}>ASHA Worker</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.roleButton, role === 'Doctor' && styles.roleButtonActive]}
+            onPress={() => setRole('Doctor')}
+          >
+            <Text style={[styles.roleText, role === 'Doctor' && styles.roleTextActive]}>District Doctor</Text>
+          </TouchableOpacity>
+        </View>
 
         <TextInput
           style={styles.input}
@@ -192,7 +213,7 @@ export default function RegisterScreen() {
               <Text style={styles.searchBtnText}>{fetchingPincode ? '...' : 'Search'}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.searchBtn} onPress={fetchLocation} disabled={loading}>
-              <Text style={styles.searchBtnText}>📍 GPS</Text>
+              <Text style={styles.searchBtnText}>📍</Text>
             </TouchableOpacity>
           </View>
 
@@ -270,7 +291,34 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#6B7280',
     textAlign: 'center',
-    marginBottom: 32,
+    marginBottom: 16,
+  },
+  roleContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 20,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  roleButton: {
+    flex: 1,
+    paddingVertical: 10,
+    alignItems: 'center',
+    borderRadius: 6,
+  },
+  roleButtonActive: {
+    backgroundColor: '#3B82F6',
+  },
+  roleText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  roleTextActive: {
+    color: 'white',
   },
   input: {
     backgroundColor: '#F9FAFB',

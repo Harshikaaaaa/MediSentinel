@@ -48,7 +48,7 @@ export default function LoginScreen() {
     <View style={styles.container}>
       <View style={styles.card}>
         <Text style={styles.title}>MediSentinel</Text>
-        <Text style={styles.subtitle}>ASHA Worker Login</Text>
+        <Text style={styles.subtitle}>Staff Login</Text>
 
         <TextInput
           style={styles.input}
