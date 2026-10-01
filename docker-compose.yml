@@ -38,3 +38,14 @@ services:
       - ./bot:/app
     depends_on:
       - backend
+
+  ml:
+    build:
+      context: ./ml
+      dockerfile: Dockerfile
+    env_file:
+      - ./ml/.env
+    volumes:
+      - ./ml:/app
+    depends_on:
+      - backend
