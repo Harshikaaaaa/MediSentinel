@@ -3,7 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView,
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
-import HumanBodySelector from '../components/HumanBodySelector';
+import HumanBodySelector from '../../components/HumanBodySelector';
 
 const REGION_SYMPTOM_MAP: Record<string, string[]> = {
   'head': [
@@ -80,8 +80,8 @@ const SYMPTOMS_DICT: Record<string, string[]> = {
 };
 
 export default function ReportScreen() {
-  const [ageGroup, setAgeGroup] = useState('');
-  const [gender, setGender] = useState('');
+  const [selectedPatientId, setSelectedPatientId] = useState('');
+  const [patients, setPatients] = useState([]);
   const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
   const [selectedRegion, setSelectedRegion] = useState('head');
   const [currentMajor, setCurrentMajor] = useState('Fever');
@@ -169,6 +169,17 @@ export default function ReportScreen() {
        setPincode(u.pincode);
        fetchPincodeDetails(u.pincode, u.village);
     }
+    fetchPatients(u.village);
+  };
+
+  const fetchPatients = async (pin) => {
+    try {
+      const res = await fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL}/api/patients?pincode=${pin}`);
+      const data = await res.json();
+      if (data.status === 'success') {
+        setPatients(data.data);
+      }
+    } catch(e){}
   };
 
   const fetchPincodeDetails = async (pin, defaultLocality = '') => {
@@ -208,8 +219,8 @@ export default function ReportScreen() {
   };
 
   const handleSubmit = async () => {
-    if (!ageGroup || !gender || selectedSymptoms.length === 0) {
-      Alert.alert('Error', 'Please fill in all fields and select at least one symptom');
+    if (!selectedPatientId || selectedSymptoms.length === 0) {
+      Alert.alert('Error', 'Please select a patient and at least one symptom');
       return;
     }
 
@@ -244,8 +255,9 @@ export default function ReportScreen() {
           village_id: null, // let backend resolve from name/pincode
           village_name: locName,
           state: selectedState,
-          age_group: ageGroup,
-          gender: gender,
+          patient_id: parseInt(selectedPatientId),
+          age_group: patients.find(p => p.id.toString() === selectedPatientId)?.age_group || '',
+          gender: patients.find(p => p.id.toString() === selectedPatientId)?.gender || '',
           symptom: symptomString,
           pincode: pin,
           latitude: lat,
@@ -267,8 +279,7 @@ export default function ReportScreen() {
     }
 
     Alert.alert('Success', 'Symptom report submitted successfully!');
-    setAgeGroup('');
-    setGender('');
+    setSelectedPatientId('');
     setSelectedSymptoms([]);
   };
 
@@ -282,12 +293,6 @@ export default function ReportScreen() {
 
   return (
     <View style={styles.mainContainer}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>MediSentinel</Text>
-        <TouchableOpacity onPress={handleLogout}>
-          <Text style={styles.logoutText}>Logout</Text>
-        </TouchableOpacity>
-      </View>
       
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.card}>
@@ -349,31 +354,24 @@ export default function ReportScreen() {
             )}
           </View>
 
-          <Text style={styles.label}>Patient Age Group</Text>
-          <View style={styles.row}>
-            {['0-5', '6-14', '15-59', '60+'].map(age => (
-              <TouchableOpacity 
-                key={age} 
-                style={[styles.chip, ageGroup === age && styles.chipSelected]}
-                onPress={() => setAgeGroup(age)}
-              >
-                <Text style={[styles.chipText, ageGroup === age && styles.chipTextSelected]}>{age}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <Text style={styles.label}>Patient Gender</Text>
-          <View style={styles.row}>
-            {['Male', 'Female', 'Other'].map(g => (
-              <TouchableOpacity 
-                key={g} 
-                style={[styles.chip, gender === g && styles.chipSelected]}
-                onPress={() => setGender(g)}
-              >
-                <Text style={[styles.chipText, gender === g && styles.chipTextSelected]}>{g}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          <Text style={styles.label}>Select Patient</Text>
+          {patients.length === 0 ? (
+             <Text style={{ color: '#64748b', fontStyle: 'italic', marginBottom: 15 }}>No patients registered in this pincode yet.</Text>
+          ) : (
+            <View style={{ marginBottom: 15 }}>
+              {patients.map(p => (
+                <TouchableOpacity
+                  key={p.id}
+                  style={[styles.chip, { marginBottom: 8, padding: 12, width: '100%' }, selectedPatientId === p.id.toString() && styles.chipSelected]}
+                  onPress={() => setSelectedPatientId(p.id.toString())}
+                >
+                  <Text style={[styles.chipText, selectedPatientId === p.id.toString() && styles.chipTextSelected]}>
+                    {p.name} ({p.gender}, {p.age_group})
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
 
           <Text style={styles.label}>Body Region</Text>
           <View style={{ backgroundColor: '#F8FAFC', borderRadius: 16, padding: 10, marginBottom: 15, alignItems: 'center' }}>

@@ -37,8 +37,9 @@ class VillageInfo(BaseModel):
 class SymptomReport(BaseModel):
     village_id: Optional[int] = None
     village_info: Optional[VillageInfo] = None
-    age_group: str
-    gender: str
+    patient_id: Optional[int] = None
+    age_group: Optional[str] = None
+    gender: Optional[str] = None
     symptom: str
     severity: Optional[str] = None
     reported_via: str
@@ -120,6 +121,8 @@ def report_symptom(report: SymptomReport):
              
         data = supabase.table("symptom_reports").insert({
             "village_id": vid,
+            "patient_id": report.patient_id,
+            "pincode": getattr(report, 'pincode', None),
             "age_group": report.age_group,
             "gender": report.gender,
             "symptom": report.symptom,
@@ -264,7 +267,7 @@ def get_recent_activity(user_id: Optional[str] = None):
         
     try:
         query = supabase.table("symptom_reports") \
-            .select("id, symptom, severity, age_group, gender, created_at, village_id, users(full_name, role), villages(name, district, state)") \
+            .select("id, symptom, severity, age_group, gender, created_at, village_id, patient_id, users(full_name, role), villages(name, district, state), patients(name, unique_id, abha_id)") \
             .order("created_at", desc=True) \
             .limit(9)
             
@@ -288,7 +291,7 @@ def get_all_reports(user_id: Optional[str] = None):
         raise HTTPException(status_code=500, detail="Database not configured")
     try:
         query = supabase.table("symptom_reports") \
-            .select("id, symptom, severity, age_group, gender, created_at, reported_via, village_id, users(full_name, role), villages(name, district, state)") \
+            .select("id, symptom, severity, age_group, gender, created_at, reported_via, village_id, patient_id, users(full_name, role), villages(name, district, state), patients(name, unique_id, abha_id)") \
             .order("created_at", desc=True)
             
         user = _get_user_filter(user_id)
@@ -311,6 +314,52 @@ def delete_report(report_id: int):
     try:
         supabase.table("symptom_reports").delete().eq("id", report_id).execute()
         return {"status": "success"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+class CreatePatientRequest(BaseModel):
+    name: str
+    age_group: str
+    gender: str
+    address: Optional[str] = None
+    abha_id: Optional[str] = None
+    pincode: str
+    village_id: Optional[int] = None
+    created_by: Optional[str] = None
+
+@app.post("/api/patients")
+def create_patient(req: CreatePatientRequest):
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+    try:
+        import random
+        unique_id = str(random.randint(10000000000000, 99999999999999))
+        data = supabase.table("patients").insert({
+            "unique_id": unique_id,
+            "name": req.name,
+            "age_group": req.age_group,
+            "gender": req.gender,
+            "address": req.address,
+            "abha_id": req.abha_id,
+            "pincode": req.pincode,
+            "village_id": req.village_id,
+            "created_by": req.created_by
+        }).execute()
+        return {"status": "success", "data": data.data}
+    except Exception as e:
+        print("ERROR in create_patient:", str(e))
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/patients")
+def get_patients(pincode: Optional[str] = None):
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+    try:
+        query = supabase.table("patients").select("*")
+        if pincode:
+            query = query.eq("pincode", pincode)
+        data = query.execute()
+        return {"status": "success", "data": data.data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

@@ -5,7 +5,7 @@ export default function Layout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="register" />
-      <Stack.Screen name="report" />
+      <Stack.Screen name="(tabs)" />
     </Stack>
   );
 }

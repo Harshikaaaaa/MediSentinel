@@ -17,6 +17,8 @@ Traditional disease surveillance is slow and heavily reliant on manual paperwork
 - **Nationwide Visibility Rules**: Doctors automatically see all alerts within their assigned pincodes, while also gaining visibility into critical "High-Risk" and "Manual" alerts across the entire country.
 - **Role-Based Access (RLS)**: Hierarchical access control mapping ASHA workers to specific Villages, and Doctors/Officials to larger Districts.
 - **User Control Panel**: Advanced admin tooling to manage users and restore deleted accounts.
+- **Patient Management System (EHR)**: ASHA workers can add, store, and manage patients linked to their specific pincode/village, including assigning unique 14-digit IDs and storing optional ABHA IDs. 
+- **Mobile Tab Navigation**: Refactored the mobile app to feature a sleek bottom tab layout with dedicated screens for ASHA Home, Patients, and Report forms.
 
 ## Technical Architecture
 - **Frontend**: React + Vite + Tailwind CSS

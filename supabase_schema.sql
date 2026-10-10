@@ -39,13 +39,29 @@ CREATE TABLE IF NOT EXISTS villages (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- 4. Create Symptom Reports table
+-- 4. Create Patients table (EHR)
+CREATE TABLE IF NOT EXISTS patients (
+    id SERIAL PRIMARY KEY,
+    unique_id TEXT UNIQUE NOT NULL, -- 14 digit generated number
+    name TEXT NOT NULL,
+    age_group TEXT NOT NULL,
+    gender TEXT NOT NULL,
+    address TEXT,
+    abha_id TEXT,
+    pincode TEXT NOT NULL,
+    village_id INTEGER REFERENCES villages(id),
+    created_by UUID REFERENCES users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 5. Create Symptom Reports table
 CREATE TABLE IF NOT EXISTS symptom_reports (
     id SERIAL PRIMARY KEY,
     reporter_id UUID REFERENCES users(id),
     village_id INTEGER REFERENCES villages(id),
-    age_group TEXT NOT NULL, -- e.g., '0-5', '6-14', '15-59', '60+'
-    gender TEXT NOT NULL, -- 'Male', 'Female', 'Other'
+    patient_id INTEGER REFERENCES patients(id), -- Nullable for backwards compatibility
+    age_group TEXT, -- Nullable now
+    gender TEXT, -- Nullable now
     symptom TEXT NOT NULL,
     severity TEXT, -- 'Mild', 'Moderate', 'Severe'
     latitude DOUBLE PRECISION,
@@ -55,7 +71,7 @@ CREATE TABLE IF NOT EXISTS symptom_reports (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
--- 5. Create Alerts table
+-- 6. Create Alerts table
 CREATE TABLE IF NOT EXISTS alerts (
     id SERIAL PRIMARY KEY,
     village_id INTEGER REFERENCES villages(id),
@@ -67,7 +83,7 @@ CREATE TABLE IF NOT EXISTS alerts (
     resolved_at TIMESTAMP WITH TIME ZONE
 );
 
--- 6. Create ML Predictions table
+-- 7. Create ML Predictions table
 CREATE TABLE IF NOT EXISTS ml_predictions (
     id SERIAL PRIMARY KEY,
     village_id INTEGER REFERENCES villages(id),

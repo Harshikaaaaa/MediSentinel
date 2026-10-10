@@ -310,10 +310,12 @@ export default function Dashboard({ role, userId, assignedPincodes }) {
                       <div className="text-xs text-slate-500">{act.villages?.district}, {act.villages?.state}</div>
                     </td>
                     <td className="px-6 py-4">
-                      {act.age_group === '0-5' ? t('age_0_5', '0-5') : 
-                       act.age_group === '6-14' ? t('age_6_14', '6-14') : 
-                       act.age_group === '15-59' ? t('age_15_59', '15-59') : 
-                       t('age_60_plus', '60+')} • {t(`gender_${act.gender?.toLowerCase()}`, act.gender)}
+                      <div className="font-medium text-slate-800">
+                        {act.patients?.name ? act.patients.name : 'Unknown Patient'}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {act.age_group} • {t(`gender_${act.gender?.toLowerCase()}`, act.gender)}
+                      </div>
                     </td>
                     <td className="px-6 py-4">
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700">

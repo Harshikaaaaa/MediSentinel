@@ -95,8 +95,8 @@ export default function AshaForm() {
   const [longitude, setLongitude] = useState(null);
 
   // Form state
-  const [ageGroup, setAgeGroup] = useState('0-5');
-  const [gender, setGender] = useState('Male');
+  const [patients, setPatients] = useState([]);
+  const [selectedPatientId, setSelectedPatientId] = useState('');
   const [symptomsList, setSymptomsList] = useState([]);
   const [selectedRegion, setSelectedRegion] = useState('head');
   const [currentMajor, setCurrentMajor] = useState('Fever');
@@ -189,8 +189,9 @@ export default function AshaForm() {
 
     const payload = {
       village_info: vInfo,
-      age_group: ageGroup,
-      gender: gender,
+      patient_id: parseInt(selectedPatientId),
+      age_group: patients.find(p => p.id.toString() === selectedPatientId)?.age_group || '',
+      gender: patients.find(p => p.id.toString() === selectedPatientId)?.gender || '',
       symptom: symptomsList.join(', ') || `${currentMajor} - ${currentSub}`, // fallback if they didn't explicitly add but clicked submit
       pincode: pincode,
       latitude: latitude,
@@ -301,37 +302,29 @@ export default function AshaForm() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">
-                    {t('patient_age_group', 'Patient Age Group')}
-                  </label>
-                  <select 
-                    value={ageGroup} 
-                    onChange={e => setAgeGroup(e.target.value)}
-                    className="w-full border-slate-300 rounded-xl shadow-sm py-3 px-4 focus:ring-blue-500 focus:border-blue-500 bg-slate-50"
-                  >
-                    <option value="0-5">{t('age_0_5', '0-5 Years (Infant/Child)')}</option>
-                    <option value="6-14">{t('age_6_14', '6-14 Years (Child/Teen)')}</option>
-                    <option value="15-59">{t('age_15_59', '15-59 Years (Adult)')}</option>
-                    <option value="60+">{t('age_60_plus', '60+ Years (Senior)')}</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-2">
-                    {t('patient_gender', 'Patient Gender')}
-                  </label>
-                  <select 
-                    value={gender} 
-                    onChange={e => setGender(e.target.value)}
-                    className="w-full border-slate-300 rounded-xl shadow-sm py-3 px-4 focus:ring-blue-500 focus:border-blue-500 bg-slate-50"
-                  >
-                    <option value="Male">{t('gender_male', 'Male')}</option>
-                    <option value="Female">{t('gender_female', 'Female')}</option>
-                    <option value="Other">{t('gender_other', 'Other')}</option>
-                  </select>
-                </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2">
+                  Select Patient
+                </label>
+                {patients.length === 0 ? (
+                  <div className="text-slate-500 italic p-4 bg-slate-50 rounded-xl border border-slate-200">
+                    No patients registered in this pincode yet. Please register patients in the Patients tab.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {patients.map(p => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setSelectedPatientId(p.id.toString())}
+                        className={`text-left p-3 rounded-xl border transition-all ${selectedPatientId === p.id.toString() ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500' : 'border-slate-200 bg-white hover:border-emerald-300'}`}
+                      >
+                        <div className={`font-bold ${selectedPatientId === p.id.toString() ? 'text-emerald-700' : 'text-slate-800'}`}>{p.name}</div>
+                        <div className="text-sm text-slate-500">{p.gender}, {p.age_group}</div>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">

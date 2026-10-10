@@ -1,7 +1,7 @@
 import React from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Activity, LogOut, Globe, User, Map as MapIcon, FileText, Settings, List } from 'lucide-react';
+import { Activity, LogOut, Globe, User, Map as MapIcon, FileText, Settings, List, Users } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 
 export default function Layout({ session, role, fullName }) {
@@ -50,6 +50,7 @@ export default function Layout({ session, role, fullName }) {
               <div className="hidden md:flex space-x-2">
                 <NavItem to="/dashboard" icon={MapIcon} label={t('nav_dashboard', 'Dashboard')} show={['Doctor', 'Official', 'Admin'].includes(role)} />
                 <NavItem to="/symptom-history" icon={List} label={t('nav_symptom_history', 'Symptom History')} show={['Doctor', 'Official', 'Admin'].includes(role)} />
+                <NavItem to="/patients" icon={Users} label="Patients" show={['ASHA', 'Admin'].includes(role)} />
                 <NavItem to="/asha" icon={FileText} label={t('nav_report_symptoms', 'Report Symptoms')} show={['ASHA', 'Admin'].includes(role)} />
                 <NavItem to="/admin" icon={Settings} label={t('nav_admin_panel', 'User Control')} show={role === 'Admin'} />
                 <NavItem to="/ai-system" icon={Activity} label={t('nav_ai_system', 'AI System')} show={role === 'Admin'} />

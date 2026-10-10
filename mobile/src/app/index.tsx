@@ -37,7 +37,7 @@ export default function LoginScreen() {
 
       // Save user to local storage
       await AsyncStorage.setItem('user', JSON.stringify(data.user));
-      router.replace('/report');
+      router.replace('/(tabs)');
     } catch (error) {
       setLoading(false);
       Alert.alert('Error', 'Network error. Could not reach server.');
