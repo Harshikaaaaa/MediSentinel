@@ -227,6 +227,7 @@ def create_alert(req: CreateAlertRequest):
         }).execute()
         return {"status": "success", "data": data.data}
     except Exception as e:
+        print("ERROR in create_alert:", str(e))
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.delete("/api/alerts/{alert_id}")

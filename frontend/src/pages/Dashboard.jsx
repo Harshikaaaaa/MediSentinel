@@ -39,7 +39,7 @@ export default function Dashboard({ role, userId, assignedPincodes }) {
   }, []);
 
   const getVillageMarkerStyle = (villageAlerts, userId) => {
-    if (villageAlerts.length === 0) return { color: 'green', fillColor: 'green', fillOpacity: 0 };
+    if (villageAlerts.length === 0) return { color: '#10b981', fillColor: '#10b981', fillOpacity: 0.7 };
     
     const hasHigh = villageAlerts.some(a => a.status === 'High');
     const hasLow = villageAlerts.some(a => a.status === 'Low');

@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS alerts (
     symptom TEXT NOT NULL,
     case_count INTEGER NOT NULL,
     status TEXT DEFAULT 'Active', -- 'Active', 'Resolved'
+    created_by UUID REFERENCES users(id), -- Tracks which Doctor raised it, NULL if AI
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     resolved_at TIMESTAMP WITH TIME ZONE
 );
