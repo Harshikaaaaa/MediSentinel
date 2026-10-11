@@ -1,192 +1,202 @@
 {
   "metadata": {
-    "total_workers": 20,
-    "doctors": 9,
-    "ashas": 11,
-    "total_patients": 250,
-    "default_password": "password123",
-    "verification_status": "approved (bypassed)"
+    "total_new_ashas": 20,
+    "total_new_patients": 300,
+    "total_symptom_reports": 195,
+    "outbreak_cluster_1": {
+      "symptom": "Fever - High Grade (>101\u00b0F)",
+      "locality": "Salem",
+      "pincode": "636001",
+      "cases": 9
+    },
+    "outbreak_cluster_2": {
+      "symptom": "Diarrhea - Watery/Frequent",
+      "locality": "Salem",
+      "pincode": "636001",
+      "cases": 8
+    },
+    "default_password": "password123"
   },
-  "accounts": [
+  "new_asha_workers": [
     {
-      "full_name": "Myra Bhat",
+      "full_name": "Rekha Verma",
       "role": "ASHA",
-      "phone_number": "+91 98100 00201",
-      "web_email": "9810000201@medisentinel.in",
+      "phone_number": "+91 9710 15517",
+      "web_email": "971015517@medisentinel.in",
       "password": "password123",
-      "pincode": "600014",
-      "locality": "Triplicane"
+      "locality": "Salem",
+      "pincode": "636001"
     },
     {
-      "full_name": "Shanti Hegde",
+      "full_name": "Rekha Singh",
       "role": "ASHA",
-      "phone_number": "+91 98100 00326",
-      "web_email": "9810000326@medisentinel.in",
+      "phone_number": "+91 9711 65912",
+      "web_email": "971165912@medisentinel.in",
       "password": "password123",
-      "pincode": "600040",
-      "locality": "Anna Nagar"
+      "locality": "Bengaluru Urban",
+      "pincode": "560038"
     },
     {
-      "full_name": "Sunita Menon",
+      "full_name": "Kalyani Patil",
       "role": "ASHA",
-      "phone_number": "+91 98100 00418",
-      "web_email": "9810000418@medisentinel.in",
+      "phone_number": "+91 9712 25799",
+      "web_email": "971225799@medisentinel.in",
       "password": "password123",
-      "pincode": "641002",
-      "locality": "RS Puram"
+      "locality": "Bengaluru Urban",
+      "pincode": "560034"
     },
     {
-      "full_name": "Avani Shetty",
+      "full_name": "Preeti Shetty",
       "role": "ASHA",
-      "phone_number": "+91 98100 00607",
-      "web_email": "9810000607@medisentinel.in",
+      "phone_number": "+91 9713 10974",
+      "web_email": "971310974@medisentinel.in",
       "password": "password123",
-      "pincode": "641006",
-      "locality": "Peelamedu"
+      "locality": "Mumbai Suburban",
+      "pincode": "400050"
     },
     {
-      "full_name": "Dr. Radha Murthy",
-      "role": "Doctor",
-      "phone_number": "+91 98100 00696",
-      "web_email": "9810000696@medisentinel.in",
-      "password": "password123",
-      "pincode": "560038",
-      "locality": "Bengaluru Urban"
-    },
-    {
-      "full_name": "Dr. Rahul Hegde",
-      "role": "Doctor",
-      "phone_number": "+91 98100 00858",
-      "web_email": "9810000858@medisentinel.in",
-      "password": "password123",
-      "pincode": "560034",
-      "locality": "Bengaluru Urban"
-    },
-    {
-      "full_name": "Dr. Riya Sen",
-      "role": "Doctor",
-      "phone_number": "+91 98100 00981",
-      "web_email": "9810000981@medisentinel.in",
-      "password": "password123",
-      "pincode": "400050",
-      "locality": "Mumbai Suburban"
-    },
-    {
-      "full_name": "Dr. Venkatesh Patel",
-      "role": "Doctor",
-      "phone_number": "+91 98100 01166",
-      "web_email": "9810001166@medisentinel.in",
-      "password": "password123",
-      "pincode": "400069",
-      "locality": "Mumbai Suburban"
-    },
-    {
-      "full_name": "Dr. Kavya Chowdhury",
-      "role": "Doctor",
-      "phone_number": "+91 98100 01312",
-      "web_email": "9810001312@medisentinel.in",
-      "password": "password123",
-      "pincode": "110001",
-      "locality": "New Delhi"
-    },
-    {
-      "full_name": "Sara Kumar",
+      "full_name": "Saranya Nair",
       "role": "ASHA",
-      "phone_number": "+91 98100 01434",
-      "web_email": "9810001434@medisentinel.in",
+      "phone_number": "+91 9714 82862",
+      "web_email": "971482862@medisentinel.in",
       "password": "password123",
-      "pincode": "110017",
-      "locality": "Saket"
+      "locality": "Mumbai Suburban",
+      "pincode": "400069"
     },
     {
-      "full_name": "Shanti Ghosh",
+      "full_name": "Radha Bhat",
       "role": "ASHA",
-      "phone_number": "+91 98100 01598",
-      "web_email": "9810001598@medisentinel.in",
+      "phone_number": "+91 9715 98266",
+      "web_email": "971598266@medisentinel.in",
       "password": "password123",
-      "pincode": "700016",
-      "locality": "Park Street"
+      "locality": "New Delhi",
+      "pincode": "110001"
     },
     {
-      "full_name": "Dr. Senthil Verma",
-      "role": "Doctor",
-      "phone_number": "+91 98100 01737",
-      "web_email": "9810001737@medisentinel.in",
-      "password": "password123",
-      "pincode": "700064",
-      "locality": "North 24 Parganas"
-    },
-    {
-      "full_name": "Aaradhya Murthy",
+      "full_name": "Devi Patil",
       "role": "ASHA",
-      "phone_number": "+91 98100 01803",
-      "web_email": "9810001803@medisentinel.in",
+      "phone_number": "+91 9716 31326",
+      "web_email": "971631326@medisentinel.in",
       "password": "password123",
-      "pincode": "500034",
-      "locality": "Banjara Hills"
+      "locality": "North 24 Parganas",
+      "pincode": "700064"
     },
     {
-      "full_name": "Dr. Advik Mukherjee",
-      "role": "Doctor",
-      "phone_number": "+91 98100 01948",
-      "web_email": "9810001948@medisentinel.in",
-      "password": "password123",
-      "pincode": "682020",
-      "locality": "Ernakulam"
-    },
-    {
-      "full_name": "Dr. Manoj Dutta",
-      "role": "Doctor",
-      "phone_number": "+91 98100 02103",
-      "web_email": "9810002103@medisentinel.in",
-      "password": "password123",
-      "pincode": "380009",
-      "locality": "Ahmedabad"
-    },
-    {
-      "full_name": "Dr. Aaradhya Sengupta",
-      "role": "Doctor",
-      "phone_number": "+91 98100 02260",
-      "web_email": "9810002260@medisentinel.in",
-      "password": "password123",
-      "pincode": "302017",
-      "locality": "Jaipur"
-    },
-    {
-      "full_name": "Saranya Deshmukh",
+      "full_name": "Radha Hegde",
       "role": "ASHA",
-      "phone_number": "+91 98100 02383",
-      "web_email": "9810002383@medisentinel.in",
+      "phone_number": "+91 9717 25664",
+      "web_email": "971725664@medisentinel.in",
       "password": "password123",
-      "pincode": "226001",
-      "locality": "Hazratganj"
+      "locality": "Ernakulam",
+      "pincode": "682020"
     },
     {
-      "full_name": "Pari Kumar",
+      "full_name": "Radha Shetty",
       "role": "ASHA",
-      "phone_number": "+91 98100 02550",
-      "web_email": "9810002550@medisentinel.in",
+      "phone_number": "+91 9718 72877",
+      "web_email": "971872877@medisentinel.in",
       "password": "password123",
-      "pincode": "411038",
-      "locality": "Kothrud"
+      "locality": "Ahmedabad",
+      "pincode": "380009"
     },
     {
-      "full_name": "Pooja Banerjee",
+      "full_name": "Saranya Singh",
       "role": "ASHA",
-      "phone_number": "+91 98100 02684",
-      "web_email": "9810002684@medisentinel.in",
+      "phone_number": "+91 9719 82315",
+      "web_email": "971982315@medisentinel.in",
       "password": "password123",
-      "pincode": "636016",
-      "locality": "Fairlands"
+      "locality": "Jaipur",
+      "pincode": "302017"
     },
     {
-      "full_name": "Ananya Hegde",
+      "full_name": "Meera Bhat",
       "role": "ASHA",
-      "phone_number": "+91 98100 02812",
-      "web_email": "9810002812@medisentinel.in",
+      "phone_number": "+91 9720 18982",
+      "web_email": "972018982@medisentinel.in",
       "password": "password123",
-      "pincode": "625020",
-      "locality": "KK Nagar"
+      "locality": "Salem",
+      "pincode": "636001"
+    },
+    {
+      "full_name": "Lakshmi Reddy",
+      "role": "ASHA",
+      "phone_number": "+91 9721 38419",
+      "web_email": "972138419@medisentinel.in",
+      "password": "password123",
+      "locality": "Bengaluru Urban",
+      "pincode": "560038"
+    },
+    {
+      "full_name": "Usha Mukherjee",
+      "role": "ASHA",
+      "phone_number": "+91 9722 13254",
+      "web_email": "972213254@medisentinel.in",
+      "password": "password123",
+      "locality": "Bengaluru Urban",
+      "pincode": "560034"
+    },
+    {
+      "full_name": "Swathi Verma",
+      "role": "ASHA",
+      "phone_number": "+91 9723 54015",
+      "web_email": "972354015@medisentinel.in",
+      "password": "password123",
+      "locality": "Mumbai Suburban",
+      "pincode": "400050"
+    },
+    {
+      "full_name": "Kalyani Gupta",
+      "role": "ASHA",
+      "phone_number": "+91 9724 58549",
+      "web_email": "972458549@medisentinel.in",
+      "password": "password123",
+      "locality": "Mumbai Suburban",
+      "pincode": "400069"
+    },
+    {
+      "full_name": "Aditi Pillai",
+      "role": "ASHA",
+      "phone_number": "+91 9725 24246",
+      "web_email": "972524246@medisentinel.in",
+      "password": "password123",
+      "locality": "New Delhi",
+      "pincode": "110001"
+    },
+    {
+      "full_name": "Anjali Das",
+      "role": "ASHA",
+      "phone_number": "+91 9726 87586",
+      "web_email": "972687586@medisentinel.in",
+      "password": "password123",
+      "locality": "North 24 Parganas",
+      "pincode": "700064"
+    },
+    {
+      "full_name": "Lakshmi Patil",
+      "role": "ASHA",
+      "phone_number": "+91 9727 42792",
+      "web_email": "972742792@medisentinel.in",
+      "password": "password123",
+      "locality": "Ernakulam",
+      "pincode": "682020"
+    },
+    {
+      "full_name": "Rekha Shetty",
+      "role": "ASHA",
+      "phone_number": "+91 9728 67101",
+      "web_email": "972867101@medisentinel.in",
+      "password": "password123",
+      "locality": "Ahmedabad",
+      "pincode": "380009"
+    },
+    {
+      "full_name": "Shanti Nair",
+      "role": "ASHA",
+      "phone_number": "+91 9729 24276",
+      "web_email": "972924276@medisentinel.in",
+      "password": "password123",
+      "locality": "Jaipur",
+      "pincode": "302017"
     }
   ]
 }

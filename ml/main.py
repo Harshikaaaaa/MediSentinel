@@ -10,7 +10,7 @@ from supabase import create_client, Client
 from dotenv import load_dotenv
 from classifier import classify_and_detect_outbreaks
 
-load_dotenv()
+load_dotenv(override=True)
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
@@ -106,3 +106,15 @@ def get_status():
         "last_runtime": last_run_time,
         "logs": status_logs[-10:]
     }
+
+@app.post("/api/ai/trigger")
+@app.get("/api/ai/trigger")
+def trigger_pipeline():
+    run_pipeline()
+    return {
+        "status": "success",
+        "message": "ML Pipeline executed",
+        "last_runtime": last_run_time,
+        "logs": status_logs[-5:]
+    }
+
