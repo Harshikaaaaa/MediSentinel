@@ -33,7 +33,6 @@ Traditional public health reporting in developing regions suffers from severe fr
 graph TD
     subgraph Grassroots Field Layer
         A[ASHA Worker - Expo Mobile App] -->|GPS Verified Reports & EHR| B(FastAPI Gateway :8000)
-        T[Community Telegram Bot] -->|Quick Symptom Logging| B
     end
 
     subgraph Surveillance & Medical Officials
