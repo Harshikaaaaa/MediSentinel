@@ -485,6 +485,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E7EB',
     marginBottom: 16,
+    overflow: 'hidden',
   },
   cardTitle: {
     fontSize: 16,

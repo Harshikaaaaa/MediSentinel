@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useLayoutEffect } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Modal } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Modal, ScrollView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter, useNavigation } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
+import OutbreakAlertBanner from '../../components/OutbreakAlertBanner';
 
 export default function HomeScreen() {
   const [user, setUser] = useState<any>(null);
@@ -107,7 +108,8 @@ export default function HomeScreen() {
   const assignedPincode = getAssignedPincode(user);
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 30 }}>
+      <OutbreakAlertBanner />
       <View style={styles.card}>
         <Text style={styles.title}>ASHA Portal</Text>
         <Text style={styles.subtitle}>Welcome back, {user?.full_name}</Text>
@@ -235,7 +237,7 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </TouchableOpacity>
       </Modal>
-    </View>
+    </ScrollView>
   );
 }
 

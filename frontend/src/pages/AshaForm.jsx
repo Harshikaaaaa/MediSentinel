@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { FileText, CheckCircle, Plus, X } from 'lucide-react';
+import { FileText, CheckCircle, Plus, X, MapPin, Shield, ShieldCheck, AlertTriangle, Users, Search } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { useTranslation } from 'react-i18next';
 import HumanBodySelector from '../components/HumanBodySelector';
+import OutbreakBanner from '../components/OutbreakBanner';
 
 const REGION_SYMPTOM_MAP = {
   'head': [
@@ -80,27 +81,159 @@ const SYMPTOMS_DICT = {
 
 export default function AshaForm() {
   const { t } = useTranslation();
-  const [villageInfo, setVillageInfo] = useState(null);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [assignedPincode, setAssignedPincode] = useState('600014');
+  const [registeredLocality, setRegisteredLocality] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
 
-  // Pincode state
-  const [pincode, setPincode] = useState('');
+  // Jurisdiction & Places
   const [places, setPlaces] = useState([]);
   const [selectedPlaceName, setSelectedPlaceName] = useState('');
+  const [selectedState, setSelectedState] = useState('');
   const [fetchingPincode, setFetchingPincode] = useState(false);
+  const [gpsVerified, setGpsVerified] = useState(false);
+  const [gpsError, setGpsError] = useState(null);
 
   const [latitude, setLatitude] = useState(null);
   const [longitude, setLongitude] = useState(null);
 
-  // Form state
+  // Patients
   const [patients, setPatients] = useState([]);
   const [selectedPatientId, setSelectedPatientId] = useState('');
+  const [patientSearch, setPatientSearch] = useState('');
+
+  // Symptoms
   const [symptomsList, setSymptomsList] = useState([]);
   const [selectedRegion, setSelectedRegion] = useState('head');
   const [currentMajor, setCurrentMajor] = useState('Fever');
   const [currentSub, setCurrentSub] = useState(SYMPTOMS_DICT['Fever'][0]);
+
+  const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000';
+
+  useEffect(() => {
+    initWorkerData();
+  }, []);
+
+  const getCleanPin = (u) => {
+    const rawPin = u?.pincode ? String(u.pincode).replace(/\s+/g, '').trim() : '';
+    if (/^\d{6}$/.test(rawPin)) return rawPin;
+    const rawVillage = u?.village ? String(u.village).replace(/\s+/g, '').trim() : '';
+    if (/^\d{6}$/.test(rawVillage)) return rawVillage;
+    if (rawPin) return rawPin;
+    return '600014';
+  };
+
+  const initWorkerData = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      
+      const { data: userData } = await supabase.from('users').select('*').eq('id', user.id).single();
+      const u = userData || user;
+      setCurrentUser(u);
+
+      const pin = getCleanPin(u);
+      setAssignedPincode(pin);
+      setRegisteredLocality(u?.village || '');
+      setLatitude(u?.latitude || null);
+      setLongitude(u?.longitude || null);
+
+      fetchPincodePlaces(pin, u?.village);
+      fetchJurisdictionPatients(pin, u?.village);
+    } catch (e) {
+      console.error('Error initializing ASHA data:', e);
+    }
+  };
+
+  const fetchJurisdictionPatients = async (pin, village) => {
+    try {
+      const queryPins = village ? `${pin},${village}` : pin;
+      const res = await fetch(`${backendUrl}/api/patients?pincode=${queryPins}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.status === 'success' && Array.isArray(data.data)) {
+          setPatients(data.data);
+        }
+      }
+    } catch (e) {
+      console.error('Error fetching patients:', e);
+    }
+  };
+
+  const fetchPincodePlaces = async (pin, defaultLocality = '') => {
+    if (!pin || pin.length !== 6) return;
+    setFetchingPincode(true);
+    try {
+      const res = await fetch(`https://api.postalpincode.in/pincode/${pin}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data[0] && data[0].Status === 'Success') {
+          const postOffices = data[0].PostOffice || [];
+          setPlaces(postOffices);
+          if (postOffices.length > 0) {
+            setSelectedState(postOffices[0].State || '');
+            const match = postOffices.find(p => p.Name.toLowerCase() === (defaultLocality || '').toLowerCase());
+            if (match) {
+              setSelectedPlaceName(match.Name);
+            } else {
+              setSelectedPlaceName(postOffices[0].Name);
+            }
+          }
+        } else {
+          setPlaces([]);
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setFetchingPincode(false);
+    }
+  };
+
+  const handleVerifyGps = () => {
+    setGpsError(null);
+    if (!navigator.geolocation) {
+      setGpsError('Geolocation is not supported by your browser.');
+      return;
+    }
+    setFetchingPincode(true);
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const lat = position.coords.latitude;
+        const lon = position.coords.longitude;
+        setLatitude(lat);
+        setLongitude(lon);
+
+        try {
+          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`);
+          const data = await res.json();
+          const detectedPin = data?.address?.postcode?.replace(/\s+/g, '').trim();
+
+          if (detectedPin && /^\d{6}$/.test(detectedPin) && /^\d{6}$/.test(assignedPincode)) {
+            if (detectedPin !== assignedPincode) {
+              setGpsVerified(false);
+              setGpsError(`Location Mismatch: You are registered to pincode ${assignedPincode}. Detected GPS pincode: ${detectedPin}. ASHA workers can only submit reports from their registered jurisdiction.`);
+              setFetchingPincode(false);
+              return;
+            }
+          }
+          setGpsVerified(true);
+          setGpsError(null);
+        } catch (err) {
+          // If geocoding timeout, still mark coords
+          setGpsVerified(true);
+        }
+        setFetchingPincode(false);
+      },
+      (err) => {
+        setGpsError(`Unable to retrieve GPS coordinates: ${err.message}. Please enable location permissions.`);
+        setFetchingPincode(false);
+      },
+      { timeout: 8000 }
+    );
+  };
 
   const handleRegionSelect = (regionId) => {
     setSelectedRegion(regionId);
@@ -120,120 +253,81 @@ export default function AshaForm() {
     setSymptomsList(symptomsList.filter(s => s !== symToRemove));
   };
 
-  const handlePincodeSearch = async () => {
-    if (pincode.length !== 6) return;
-    setFetchingPincode(true);
-    try {
-      const res = await fetch(`https://api.postalpincode.in/pincode/${pincode}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data[0] && data[0].Status === 'Success') {
-          setPlaces(data[0].PostOffice);
-          setSelectedPlaceName('');
-        } else {
-          setPlaces([]);
-        }
-      } else {
-        setPlaces([]);
-      }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setFetchingPincode(false);
-    }
-  };
-
-  const handleGpsLocation = () => {
-    if (!navigator.geolocation) {
-      setErrorMsg('Geolocation is not supported by your browser');
-      return;
-    }
-    setFetchingPincode(true);
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const lat = position.coords.latitude;
-        const lon = position.coords.longitude;
-        setLatitude(lat);
-        setLongitude(lon);
-        try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`);
-          const data = await res.json();
-          if (data && data.address && data.address.postcode) {
-             setPincode(data.address.postcode);
-             // We can also trigger the pincode search
-          }
-        } catch(e) {}
-        setFetchingPincode(false);
-      },
-      () => {
-        setErrorMsg('Unable to retrieve your location');
-        setFetchingPincode(false);
-      }
-    );
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitting(true);
     setErrorMsg(null);
-    
-    const selectedPlace = places.find(p => p.Name === selectedPlaceName);
-    const vInfo = selectedPlace ? {
-      name: selectedPlace.Name,
-      state: selectedPlace.State,
-      latitude: null,
-      longitude: null
-    } : null;
 
-    const { data: { user } } = await supabase.auth.getUser();
+    if (!selectedPatientId) {
+      setErrorMsg('Please select a patient from your jurisdiction records.');
+      return;
+    }
+
+    const symptomsToSend = symptomsList.length > 0 ? symptomsList.join(', ') : `${currentMajor} - ${currentSub}`;
+    if (!symptomsToSend) {
+      setErrorMsg('Please select at least one symptom.');
+      return;
+    }
+
+    setSubmitting(true);
+    const selectedPatient = patients.find(p => p.id.toString() === selectedPatientId);
 
     const payload = {
-      village_info: vInfo,
+      reporter_id: currentUser?.id,
       patient_id: parseInt(selectedPatientId),
-      age_group: patients.find(p => p.id.toString() === selectedPatientId)?.age_group || '',
-      gender: patients.find(p => p.id.toString() === selectedPatientId)?.gender || '',
-      symptom: symptomsList.join(', ') || `${currentMajor} - ${currentSub}`, // fallback if they didn't explicitly add but clicked submit
-      pincode: pincode,
+      village_name: selectedPlaceName || registeredLocality || 'Assigned Locality',
+      state: selectedState,
+      age_group: selectedPatient?.age_group || '',
+      gender: selectedPatient?.gender || '',
+      symptom: symptomsToSend,
+      pincode: assignedPincode,
       latitude: latitude,
-      longitude: longitude,
-      reported_via: "Web",
-      reporter_id: user?.id
+      longitude: longitude
     };
 
     try {
-      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'}/api/symptoms`, {
+      const res = await fetch(`${backendUrl}/api/asha/report`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
       
-      if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.status === 'success') {
         setSuccess(true);
         setSymptomsList([]);
-        setTimeout(() => setSuccess(false), 3000);
+        setSelectedPatientId('');
+        setTimeout(() => setSuccess(false), 4000);
       } else {
-        const data = await res.json().catch(() => ({}));
-        setErrorMsg(`Failed to submit report: ${data.detail || res.statusText}`);
+        setErrorMsg(data.detail || 'Could not submit report. Please check your jurisdiction permissions.');
       }
     } catch (err) {
       console.error(err);
-      setErrorMsg('Network error: Could not connect to the backend.');
+      setErrorMsg('Network error: Could not connect to the backend server.');
     }
     setSubmitting(false);
   };
 
+  const filteredPatients = patients.filter(p =>
+    p.name?.toLowerCase().includes(patientSearch.toLowerCase()) ||
+    (p.unique_id && p.unique_id.includes(patientSearch)) ||
+    (p.abha_id && p.abha_id.includes(patientSearch))
+  );
+
   return (
-    <div className="max-w-2xl mx-auto">
+    <div className="max-w-3xl mx-auto space-y-6">
+      {/* 50 km Radius Warning Yellow/Orange Banner */}
+      <OutbreakBanner />
+
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="bg-blue-600 p-6 text-white">
           <div className="flex items-center space-x-3">
-            <div className="bg-white/20 p-2 rounded-lg">
+            <div className="bg-white/20 p-2.5 rounded-xl">
               <FileText className="h-6 w-6 text-white" />
             </div>
             <div>
-              <h2 className="text-xl font-bold">{t('log_symptom_report', 'Log Symptom Report')}</h2>
-              <p className="text-blue-100 text-sm mt-1">
-                {t('provide_details', 'Please provide location and patient details below')}
+              <h2 className="text-xl font-bold">{t('log_symptom_report', 'Submit Symptom Report')}</h2>
+              <p className="text-blue-100 text-sm mt-0.5">
+                ASHA Jurisdiction Surveillance & Health Records
               </p>
             </div>
           </div>
@@ -243,125 +337,195 @@ export default function AshaForm() {
           {success ? (
             <div className="flex flex-col items-center justify-center py-12 text-emerald-600">
               <CheckCircle className="w-16 h-16 mb-4" />
-              <h3 className="text-xl font-bold text-slate-800">{t('report_submitted', 'Report Submitted')}</h3>
-              <p className="text-slate-500 mt-2 text-center">
-                {t('report_logged', 'The case has been successfully logged into the MediSentinel database.')}
+              <h3 className="text-xl font-bold text-slate-800">{t('report_submitted', 'Report Submitted Successfully')}</h3>
+              <p className="text-slate-500 mt-2 text-center max-w-md">
+                The symptom case has been verified and logged into the MediSentinel surveillance network.
               </p>
               <button 
                 onClick={() => setSuccess(false)} 
-                className="mt-8 px-6 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium transition-colors"
+                className="mt-8 px-6 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold transition-colors"
               >
-                {t('log_another_case', 'Log Another Case')}
+                {t('log_another_case', 'Submit Another Case')}
               </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-6">
               {errorMsg && (
-                <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm flex items-center border border-red-200">
-                  <span className="block sm:inline">{errorMsg}</span>
+                <div className="bg-red-50 text-red-700 p-4 rounded-xl text-sm border border-red-200 flex items-start space-x-2">
+                  <AlertTriangle className="w-5 h-5 flex-shrink-0 text-red-500 mt-0.5" />
+                  <span>{errorMsg}</span>
                 </div>
               )}
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-4">
-                <label className="block text-sm font-medium text-slate-700">
-                  {t('location_verification', 'Location Verification')}
-                </label>
-                <div className="flex space-x-2">
-                  <input 
-                    type="text" placeholder={t('enter_pincode', 'Enter 6-digit Pincode')} 
-                    value={pincode} onChange={e => setPincode(e.target.value)}
-                    maxLength={6} required
-                    className="flex-1 border-slate-300 rounded-lg shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500"
-                  />
-                  <button 
-                    type="button" onClick={handlePincodeSearch} disabled={fetchingPincode}
-                    className="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 rounded-lg font-medium transition-colors"
-                  >
-                    {fetchingPincode ? '...' : t('search', 'Search')}
-                  </button>
-                  <button 
-                    type="button" onClick={handleGpsLocation} disabled={fetchingPincode}
-                    className="bg-blue-100 hover:bg-blue-200 text-blue-700 px-4 rounded-lg font-medium transition-colors flex items-center"
-                  >
-                    📍 {t('gps', 'GPS')}
-                  </button>
+
+              {/* Jurisdiction Assignment Card */}
+              <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-4">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold uppercase tracking-wide text-slate-600">Jurisdiction Assignment</h3>
+                    <p className="text-xs text-slate-400">Reports are strictly bound to your assigned physical postal code</p>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    {gpsVerified ? (
+                      <span className="inline-flex items-center bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full text-xs font-bold border border-emerald-300">
+                        <ShieldCheck className="w-3.5 h-3.5 mr-1 text-emerald-600" /> GPS Verified
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleVerifyGps}
+                        disabled={fetchingPincode}
+                        className="inline-flex items-center bg-blue-100 hover:bg-blue-200 text-blue-700 px-3 py-1 rounded-full text-xs font-bold border border-blue-300 transition-colors"
+                      >
+                        <MapPin className="w-3.5 h-3.5 mr-1" />
+                        {fetchingPincode ? 'Checking GPS...' : 'Verify Live GPS'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {gpsError && (
+                  <div className="bg-amber-50 text-amber-800 p-3 rounded-xl text-xs border border-amber-200">
+                    ⚠️ {gpsError}
+                  </div>
+                )}
+
+                <div className="bg-white p-4 rounded-xl border border-slate-200 flex items-center justify-between">
+                  <div>
+                    <div className="text-xs font-bold text-slate-400 uppercase">Assigned Pincode</div>
+                    <div className="text-xl font-black text-slate-900 mt-0.5">
+                      📍 {assignedPincode}
+                    </div>
+                    {registeredLocality && registeredLocality !== assignedPincode && (
+                      <div className="text-xs text-slate-500 mt-1">
+                        Registered Locality: <span className="font-semibold text-slate-800">{registeredLocality}</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <span className="text-xs font-medium text-slate-500">Any locality under {assignedPincode}</span>
+                  </div>
                 </div>
 
                 {places.length > 0 && (
                   <div>
-                    <label className="block text-xs font-medium text-slate-500 mb-1">{t('select_village_locality', 'Select Village / Locality')}</label>
+                    <label className="block text-xs font-bold text-slate-600 uppercase mb-1.5">
+                      Select Reporting Locality / Village ({places.length} available under {assignedPincode})
+                    </label>
                     <select 
-                      value={selectedPlaceName} onChange={e => setSelectedPlaceName(e.target.value)} required
-                      className="w-full border-slate-300 rounded-lg shadow-sm py-2 px-3 focus:ring-blue-500 focus:border-blue-500"
+                      value={selectedPlaceName} 
+                      onChange={e => setSelectedPlaceName(e.target.value)} 
+                      required
+                      className="w-full border-slate-300 rounded-xl shadow-sm py-2.5 px-3 bg-white text-slate-800 font-medium focus:ring-blue-500 focus:border-blue-500"
                     >
-                      <option value="">-- Select --</option>
                       {places.map((p, i) => (
-                        <option key={i} value={p.Name}>{p.Name}, {p.State}</option>
+                        <option key={i} value={p.Name}>{p.Name} ({p.District || p.State})</option>
                       ))}
                     </select>
                   </div>
                 )}
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">
-                  Select Patient
-                </label>
+              {/* Patient Selection Dropdown / Searchable Selector */}
+              <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="block text-sm font-bold text-slate-800">
+                    Select Patient *
+                  </label>
+                  <span className="text-xs text-slate-500">
+                    {patients.length} Registered in {assignedPincode}
+                  </span>
+                </div>
+
                 {patients.length === 0 ? (
-                  <div className="text-slate-500 italic p-4 bg-slate-50 rounded-xl border border-slate-200">
-                    No patients registered in this pincode yet. Please register patients in the Patients tab.
+                  <div className="text-center p-6 bg-white rounded-xl border border-slate-200 text-slate-500">
+                    <Users className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                    <p className="text-sm font-medium">No patient records found in pincode {assignedPincode}.</p>
+                    <p className="text-xs text-slate-400 mt-1">Add patient records under the Patients tab first.</p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {patients.map(p => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => setSelectedPatientId(p.id.toString())}
-                        className={`text-left p-3 rounded-xl border transition-all ${selectedPatientId === p.id.toString() ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500' : 'border-slate-200 bg-white hover:border-emerald-300'}`}
-                      >
-                        <div className={`font-bold ${selectedPatientId === p.id.toString() ? 'text-emerald-700' : 'text-slate-800'}`}>{p.name}</div>
-                        <div className="text-sm text-slate-500">{p.gender}, {p.age_group}</div>
-                      </button>
-                    ))}
-                  </div>
+                  <>
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
+                      <input
+                        type="text"
+                        placeholder="Search patient by name, Unique ID, or ABHA..."
+                        value={patientSearch}
+                        onChange={e => setPatientSearch(e.target.value)}
+                        className="w-full pl-9 pr-4 py-2 border-slate-300 rounded-xl text-sm bg-white focus:ring-blue-500 focus:border-blue-500"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-56 overflow-y-auto pr-1">
+                      {filteredPatients.map(p => {
+                        const isSelected = selectedPatientId === p.id.toString();
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => setSelectedPatientId(p.id.toString())}
+                            className={`text-left p-3.5 rounded-xl border transition-all ${
+                              isSelected 
+                                ? 'border-emerald-500 bg-emerald-50 ring-2 ring-emerald-400' 
+                                : 'border-slate-200 bg-white hover:border-slate-300'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className={`font-bold text-sm ${isSelected ? 'text-emerald-800' : 'text-slate-800'}`}>{p.name}</span>
+                              <span className="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">{p.gender}</span>
+                            </div>
+                            <div className="text-xs text-slate-500 mt-1">
+                              Age: {p.age_group} • ID: <span className="font-mono">{p.unique_id}</span>
+                            </div>
+                            {p.abha_id && (
+                              <div className="text-[11px] text-emerald-700 font-medium mt-0.5">
+                                ABHA: {p.abha_id}
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
                 )}
               </div>
 
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
-                <label className="block text-sm font-medium text-slate-700 mb-3">
-                  {t('patient_symptoms', 'Patient Symptoms')}
+              {/* Patient Symptoms Selection */}
+              <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-4">
+                <label className="block text-sm font-bold text-slate-800">
+                  {t('patient_symptoms', 'Symptom Breakdown')}
                 </label>
-                <div className="flex flex-col md:flex-row gap-6 mb-4">
-                  <div className="w-full md:w-1/2 bg-white rounded-xl border border-slate-200 p-2 shadow-sm flex items-center justify-center min-h-[300px]">
+
+                <div className="flex flex-col md:flex-row gap-6">
+                  <div className="w-full md:w-1/2 bg-white rounded-xl border border-slate-200 p-3 shadow-sm flex items-center justify-center min-h-[300px]">
                     <HumanBodySelector selectedRegion={selectedRegion} onSelectRegion={handleRegionSelect} />
                   </div>
                   
                   <div className="w-full md:w-1/2 flex flex-col justify-center space-y-4">
                     <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
-                      <h4 className="font-bold text-slate-700 mb-2">Select Condition</h4>
+                      <h4 className="font-bold text-slate-700 text-sm mb-2">Primary Condition</h4>
                       <select 
                         value={currentMajor} 
                         onChange={e => {
                            setCurrentMajor(e.target.value);
                            setCurrentSub(SYMPTOMS_DICT[e.target.value][0]);
                         }}
-                        className="w-full border-slate-300 rounded-lg shadow-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500"
+                        className="w-full border-slate-300 rounded-lg shadow-sm py-2 px-3 text-sm focus:ring-blue-500 focus:border-blue-500 bg-white"
                       >
                         {(REGION_SYMPTOM_MAP[selectedRegion] || Object.keys(SYMPTOMS_DICT)).map(major => (
-                          <option key={major} value={major}>{t(`sym_${major.replace(/\s/g, '_').replace(/\//g, '_').toLowerCase()}`, major)}</option>
+                          <option key={major} value={major}>{major}</option>
                         ))}
                       </select>
                     </div>
                     
                     <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
-                      <h4 className="font-bold text-slate-700 mb-2">Select Severity / Type</h4>
+                      <h4 className="font-bold text-slate-700 text-sm mb-2">Severity / Sub-Type</h4>
                       <select 
                         value={currentSub} 
                         onChange={e => setCurrentSub(e.target.value)}
-                        className="w-full border-slate-300 rounded-lg shadow-sm py-2.5 px-3 focus:ring-blue-500 focus:border-blue-500"
+                        className="w-full border-slate-300 rounded-lg shadow-sm py-2 px-3 text-sm focus:ring-blue-500 focus:border-blue-500 bg-white"
                       >
                         {SYMPTOMS_DICT[currentMajor].map(sub => (
-                          <option key={sub} value={sub}>{t(`sub_${sub.replace(/\s/g, '_').replace(/\//g, '_').toLowerCase()}`, sub)}</option>
+                          <option key={sub} value={sub}>{sub}</option>
                         ))}
                       </select>
                     </div>
@@ -369,42 +533,42 @@ export default function AshaForm() {
                     <button 
                       type="button"
                       onClick={handleAddSymptom}
-                      className="flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-3 rounded-xl font-medium transition-colors shadow-sm"
+                      className="flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl font-bold text-sm transition-colors shadow-sm"
                     >
-                      <Plus className="w-5 h-5 mr-2" /> {t('add_symptom', 'Add Symptom')}
+                      <Plus className="w-4 h-4 mr-1.5" /> Add Condition
                     </button>
                   </div>
                 </div>
                 
                 {symptomsList.length > 0 ? (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 pt-2">
                     {symptomsList.map((sym, idx) => (
-                      <div key={idx} className="flex items-center bg-blue-100 text-blue-800 px-3 py-1.5 rounded-full text-sm font-medium">
-                        <span>{sym.split(' - ').map((s, idx) => idx === 0 ? t(`sym_${s.replace(/\s/g, '_').replace(/\//g, '_').toLowerCase()}`, s) : t(`sub_${s.replace(/\s/g, '_').replace(/\//g, '_').toLowerCase()}`, s)).join(' - ')}</span>
+                      <div key={idx} className="flex items-center bg-blue-100 text-blue-800 px-3 py-1.5 rounded-full text-xs font-semibold">
+                        <span>{sym}</span>
                         <button 
                           type="button"
                           onClick={() => removeSymptom(sym)}
                           className="ml-2 text-blue-600 hover:text-blue-900 focus:outline-none"
                         >
-                          <X className="w-3 h-3" />
+                          <X className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-slate-500 italic">
-                    {t('no_symptoms_added', 'No symptoms added yet. Please add at least one symptom above.')}
+                  <p className="text-xs text-slate-500 italic pt-1">
+                    No symptoms added yet. Selected body region: <span className="font-semibold capitalize text-slate-700">{selectedRegion}</span>.
                   </p>
                 )}
               </div>
 
-              <div className="pt-4">
+              <div className="pt-2">
                 <button
                   type="submit"
-                  disabled={submitting || (symptomsList.length === 0 && !currentMajor) || (!selectedPlaceName && places.length > 0) || (places.length === 0 && !selectedPlaceName)}
-                  className="w-full flex justify-center items-center bg-blue-600 text-white font-medium py-3.5 px-4 rounded-xl hover:bg-blue-700 transition-all focus:ring-4 focus:ring-blue-200 disabled:opacity-70 shadow-lg shadow-blue-500/30"
+                  disabled={submitting || !selectedPatientId}
+                  className="w-full flex justify-center items-center bg-blue-600 text-white font-bold py-3.5 px-4 rounded-xl hover:bg-blue-700 transition-all focus:ring-4 focus:ring-blue-200 disabled:opacity-50 shadow-lg shadow-blue-500/20"
                 >
-                  {submitting ? t('submitting', 'Submitting to database...') : t('submit_official_report', 'Submit Official Report')}
+                  {submitting ? 'Submitting Report...' : 'Submit Official Symptom Report'}
                 </button>
               </div>
             </form>
@@ -414,5 +578,3 @@ export default function AshaForm() {
     </div>
   );
 }
-
-// Updated by Harshika

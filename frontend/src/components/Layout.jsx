@@ -3,6 +3,7 @@ import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Activity, LogOut, Globe, User, Map as MapIcon, FileText, Settings, List, Users } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
+import OutbreakBanner from './OutbreakBanner';
 
 export default function Layout({ session, role, fullName }) {
   const { t, i18n } = useTranslation();
@@ -98,6 +99,7 @@ export default function Layout({ session, role, fullName }) {
       </nav>
       
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 animate-in fade-in duration-500">
+        {role === 'ASHA' && <OutbreakBanner />}
         <Outlet />
       </main>
     </div>

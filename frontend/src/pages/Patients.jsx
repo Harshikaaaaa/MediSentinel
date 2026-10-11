@@ -28,8 +28,9 @@ export default function Patients({ session }) {
 
   const fetchPatients = async (pin) => {
     if (!pin) { setLoading(false); return; }
+    const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000';
     try {
-      const res = await fetch(`http://localhost:8000/api/patients?pincode=${pin}`);
+      const res = await fetch(`${backendUrl}/api/patients?pincode=${pin}`);
       const data = await res.json();
       if (data.status === 'success') {
         setPatients(data.data);
@@ -43,8 +44,9 @@ export default function Patients({ session }) {
 
   const handleAddPatient = async (e) => {
     e.preventDefault();
+    const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000';
     try {
-      const res = await fetch(`http://localhost:8000/api/patients`, {
+      const res = await fetch(`${backendUrl}/api/patients`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { Feather } from '@expo/vector-icons';
 import HumanBodySelector from '../../components/HumanBodySelector';
+import OutbreakAlertBanner from '../../components/OutbreakAlertBanner';
 
 const REGION_SYMPTOM_MAP: Record<string, string[]> = {
   'head': [
@@ -373,12 +374,13 @@ export default function ReportScreen() {
     <View style={styles.mainContainer}>
       
       <ScrollView contentContainerStyle={styles.container}>
+        <OutbreakAlertBanner />
         <View style={styles.card}>
           <Text style={styles.title}>Submit Symptom Report</Text>
 
           <View style={styles.locationAssignmentCard}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-              <Text style={styles.cardTitle}>Jurisdiction Assignment</Text>
+            <View style={styles.cardHeaderRow}>
+              <Text style={styles.cardTitle} numberOfLines={1}>Jurisdiction Assignment</Text>
               <View style={styles.verifiedBadge}>
                 <Feather name="shield" size={12} color="#059669" style={{ marginRight: 4 }} />
                 <Text style={styles.verifiedBadgeText}>GPS Verified</Text>
@@ -719,17 +721,27 @@ const styles = StyleSheet.create({
   },
   locationAssignmentCard: {
     backgroundColor: '#F9FAFB',
-    padding: 16,
+    padding: 14,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     marginBottom: 20,
+    overflow: 'hidden',
+  },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 10,
   },
   cardTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: 'bold',
     color: '#1F2937',
-    marginBottom: 12,
+    flexShrink: 1,
+    marginRight: 8,
   },
   locationRow: {
     flexDirection: 'row',
@@ -785,6 +797,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#a7f3d0',
+    flexShrink: 0,
+    alignSelf: 'center',
   },
   verifiedBadgeText: {
     fontSize: 11,

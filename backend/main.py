@@ -208,6 +208,105 @@ def get_alerts(user_id: Optional[str] = None):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+import math
+
+def calculate_haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    R = 6371.0 # Earth radius in kilometers
+    dlat = math.radians(lat2 - lat1)
+    dlon = math.radians(lon2 - lon1)
+    a = math.sin(dlat / 2)**2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2)**2
+    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+    return R * c
+
+@app.get("/api/asha/nearby-alerts")
+def get_nearby_asha_alerts(
+    user_id: Optional[str] = None,
+    latitude: Optional[float] = None,
+    longitude: Optional[float] = None,
+    radius_km: float = 50.0
+):
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+    
+    ref_lat = latitude
+    ref_lon = longitude
+
+    # If coordinates not passed, look up from user profile
+    if (ref_lat is None or ref_lon is None) and user_id:
+        try:
+            u_res = supabase.table('users').select('latitude, longitude, village, pincode').eq('id', user_id).execute()
+            if u_res.data:
+                u_data = u_res.data[0]
+                if u_data.get('latitude') is not None and u_data.get('longitude') is not None:
+                    ref_lat = float(u_data['latitude'])
+                    ref_lon = float(u_data['longitude'])
+                
+                # If still none, check if village coordinates exist in villages table
+                if (ref_lat is None or ref_lon is None) and u_data.get('village'):
+                    v_res = supabase.table('villages').select('latitude, longitude').eq('name', u_data.get('village')).execute()
+                    if v_res.data and v_res.data[0].get('latitude') and v_res.data[0].get('longitude'):
+                        ref_lat = float(v_res.data[0]['latitude'])
+                        ref_lon = float(v_res.data[0]['longitude'])
+        except Exception as e:
+            print("Error finding worker coordinates:", e)
+
+    if ref_lat is None or ref_lon is None:
+        return {"status": "success", "alerts": [], "message": "Worker coordinates unavailable"}
+
+    try:
+        # Fetch active or warning alerts (status != Resolved)
+        alerts_res = supabase.table('alerts').select('*').neq('status', 'Resolved').execute()
+        if not alerts_res.data:
+            return {"status": "success", "alerts": []}
+            
+        # Fetch villages to get their coordinates
+        v_ids = list(set([a['village_id'] for a in alerts_res.data if a.get('village_id')]))
+        villages_map = {}
+        if v_ids:
+            v_res = supabase.table('villages').select('id, name, district, state, latitude, longitude').in_('id', v_ids).execute()
+            for v in v_res.data:
+                villages_map[v['id']] = v
+
+        nearby = []
+        for alert in alerts_res.data:
+            vid = alert.get('village_id')
+            v_info = villages_map.get(vid)
+            if not v_info:
+                continue
+            
+            v_lat = v_info.get('latitude')
+            v_lon = v_info.get('longitude')
+            if v_lat is None or v_lon is None:
+                continue
+                
+            dist_km = calculate_haversine_km(float(ref_lat), float(ref_lon), float(v_lat), float(v_lon))
+            if dist_km <= radius_km:
+                nearby.append({
+                    "id": alert.get("id"),
+                    "village_id": vid,
+                    "village_name": v_info.get("name", "Unknown Locality"),
+                    "district": v_info.get("district", ""),
+                    "state": v_info.get("state", ""),
+                    "symptom": alert.get("symptom", "Unspecified Illness"),
+                    "case_count": alert.get("case_count", 1),
+                    "status": alert.get("status", "Active"),
+                    "distance_km": round(dist_km, 1),
+                    "source": "ML Anomaly Detection" if not alert.get("created_by") else "Health Authority Alert",
+                    "created_at": alert.get("created_at")
+                })
+
+        # Sort by closest distance first
+        nearby.sort(key=lambda x: x["distance_km"])
+        return {
+            "status": "success",
+            "alerts": nearby,
+            "worker_location": {"latitude": ref_lat, "longitude": ref_lon}
+        }
+    except Exception as e:
+        print("Error calculating nearby alerts:", e)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 
 class CreateAlertRequest(BaseModel):
     village_id: int
