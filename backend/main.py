@@ -497,6 +497,17 @@ def update_patient(patient_id: int, req: UpdatePatientRequest):
         print("ERROR in update_patient:", str(e))
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.delete("/api/patients/{patient_id}")
+def delete_patient(patient_id: int):
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+    try:
+        supabase.table("patients").delete().eq("id", patient_id).execute()
+        return {"status": "success"}
+    except Exception as e:
+        print("ERROR in delete_patient:", str(e))
+        raise HTTPException(status_code=500, detail=str(e))
+
 @app.get("/api/users")
 def get_users():
     if not supabase:
