@@ -81,6 +81,7 @@ const SYMPTOMS_DICT: Record<string, string[]> = {
 
 export default function ReportScreen() {
   const [selectedPatientId, setSelectedPatientId] = useState('');
+  const [patientDropdownOpen, setPatientDropdownOpen] = useState(false);
   const [patients, setPatients] = useState([]);
   const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
   const [selectedRegion, setSelectedRegion] = useState('head');
@@ -358,18 +359,41 @@ export default function ReportScreen() {
           {patients.length === 0 ? (
              <Text style={{ color: '#64748b', fontStyle: 'italic', marginBottom: 15 }}>No patients registered in this pincode yet.</Text>
           ) : (
-            <View style={{ marginBottom: 15 }}>
-              {patients.map(p => (
-                <TouchableOpacity
-                  key={p.id}
-                  style={[styles.chip, { marginBottom: 8, padding: 12, width: '100%' }, selectedPatientId === p.id.toString() && styles.chipSelected]}
-                  onPress={() => setSelectedPatientId(p.id.toString())}
-                >
-                  <Text style={[styles.chipText, selectedPatientId === p.id.toString() && styles.chipTextSelected]}>
-                    {p.name} ({p.gender}, {p.age_group})
-                  </Text>
-                </TouchableOpacity>
-              ))}
+            <View style={{ marginBottom: 15, zIndex: 10 }}>
+              <TouchableOpacity 
+                style={[styles.chip, { padding: 12, width: '100%', flexDirection: 'row', justifyContent: 'space-between' }]} 
+                onPress={() => setPatientDropdownOpen(!patientDropdownOpen)}
+              >
+                <Text style={styles.chipText}>
+                  {selectedPatientId 
+                    ? (() => {
+                        const p = patients.find(pat => pat.id.toString() === selectedPatientId);
+                        return p ? `${p.name} (${p.gender}, ${p.age_group})` : 'Select Patient...';
+                      })()
+                    : 'Select Patient...'}
+                </Text>
+                <Text style={{ color: '#64748b' }}>{patientDropdownOpen ? '▲' : '▼'}</Text>
+              </TouchableOpacity>
+              {patientDropdownOpen && (
+                <View style={{ backgroundColor: 'white', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, marginTop: 4, maxHeight: 150, overflow: 'hidden' }}>
+                  <ScrollView nestedScrollEnabled>
+                    {patients.map(p => (
+                      <TouchableOpacity
+                        key={p.id}
+                        style={{ padding: 12, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', backgroundColor: selectedPatientId === p.id.toString() ? '#DBEAFE' : 'white' }}
+                        onPress={() => {
+                          setSelectedPatientId(p.id.toString());
+                          setPatientDropdownOpen(false);
+                        }}
+                      >
+                        <Text style={{ color: selectedPatientId === p.id.toString() ? '#1D4ED8' : '#334155' }}>
+                          {p.name} ({p.gender}, {p.age_group})
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+              )}
             </View>
           )}
 

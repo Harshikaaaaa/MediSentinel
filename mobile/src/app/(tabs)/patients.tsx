@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, TextInput, Alert, ScrollView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Feather } from '@expo/vector-icons';
 
@@ -15,6 +15,7 @@ export default function PatientsScreen() {
   const [gender, setGender] = useState('Female');
   const [address, setAddress] = useState('');
   const [abha, setAbha] = useState('');
+  const [uniqueId, setUniqueId] = useState('');
 
   useEffect(() => {
     loadData();
@@ -64,6 +65,7 @@ export default function PatientsScreen() {
           abha_id: abha,
           pincode: user.village,
           created_by: user.id,
+          unique_id: uniqueId,
         }),
       });
       const data = await res.json();
@@ -82,7 +84,7 @@ export default function PatientsScreen() {
     }
   };
 
-  const filteredPatients = patients.filter(p => p.name.toLowerCase().includes(search.toLowerCase()) || (p.abha_id && p.abha_id.includes(search)));
+  const filteredPatients = patients.filter(p => p.name.toLowerCase().includes(search.toLowerCase()) || (p.abha_id && p.abha_id.includes(search)) || (p.unique_id && p.unique_id.includes(search)));
 
   return (
     <View style={styles.container}>
@@ -110,7 +112,10 @@ export default function PatientsScreen() {
         ListEmptyComponent={<Text style={{textAlign: 'center', marginTop: 20, color: '#64748b'}}>No patients found</Text>}
       />
 
-      <TouchableOpacity style={styles.fab} onPress={() => setShowModal(true)}>
+      <TouchableOpacity style={styles.fab} onPress={() => {
+        setUniqueId(Math.floor(10000000000000 + Math.random() * 90000000000000).toString());
+        setShowModal(true);
+      }}>
         <Feather name="plus" size={24} color="white" />
       </TouchableOpacity>
 
@@ -123,7 +128,10 @@ export default function PatientsScreen() {
             </TouchableOpacity>
           </View>
           
-          <View style={styles.form}>
+          <ScrollView style={styles.form}>
+            <Text style={styles.label}>Unique ID (Auto Generated)</Text>
+            <TextInput style={[styles.input, { backgroundColor: '#f1f5f9', color: '#64748b' }]} value={uniqueId} editable={false} />
+
             <Text style={styles.label}>Name</Text>
             <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Full Name" />
             
@@ -154,7 +162,8 @@ export default function PatientsScreen() {
             <TouchableOpacity style={styles.submitBtn} onPress={handleAddPatient}>
               <Text style={styles.submitBtnText}>Save Patient</Text>
             </TouchableOpacity>
-          </View>
+            <View style={{height: 40}} />
+          </ScrollView>
         </View>
       </Modal>
     </View>

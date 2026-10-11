@@ -24,7 +24,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="patients"
         options={{
-          title: 'Patients',
+          title: 'Records',
           tabBarIcon: ({ color }) => <Feather name="users" size={24} color={color} />,
         }}
       />

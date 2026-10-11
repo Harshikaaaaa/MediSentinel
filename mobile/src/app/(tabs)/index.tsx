@@ -1,11 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useRouter } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
 
 export default function HomeScreen() {
   const [user, setUser] = useState(null);
   const [stats, setStats] = useState({ totalPatients: 0 });
   const [loading, setLoading] = useState(true);
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    await AsyncStorage.removeItem('user');
+    router.replace('/');
+  };
 
   useEffect(() => {
     const loadUserAndStats = async () => {
@@ -42,16 +50,21 @@ export default function HomeScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.card}>
-        <Text style={styles.title}>ASHA Portal</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={styles.title}>ASHA Portal</Text>
+          <TouchableOpacity onPress={handleLogout} style={{ padding: 8, backgroundColor: '#fee2e2', borderRadius: 8 }}>
+            <Feather name="log-out" size={20} color="#ef4444" />
+          </TouchableOpacity>
+        </View>
         <Text style={styles.subtitle}>Welcome back, {user?.full_name}</Text>
         
         <View style={styles.statContainer}>
-          <View style={styles.statBox}>
+          <View style={[styles.statBox, { marginBottom: 12 }]}>
             <Text style={styles.statLabel}>Village Pincode</Text>
             <Text style={styles.statValue}>{user?.village || 'Unknown'}</Text>
           </View>
           <View style={styles.statBox}>
-            <Text style={styles.statLabel}>Total Patients</Text>
+            <Text style={styles.statLabel}>Total Patients Managed</Text>
             <Text style={styles.statValue}>{stats.totalPatients}</Text>
           </View>
         </View>
@@ -93,15 +106,13 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   statContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: 'column',
   },
   statBox: {
-    flex: 1,
+    width: '100%',
     backgroundColor: '#f8fafc',
     padding: 16,
     borderRadius: 8,
-    marginHorizontal: 4,
     alignItems: 'center',
   },
   statLabel: {

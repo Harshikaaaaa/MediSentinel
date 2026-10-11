@@ -326,6 +326,7 @@ class CreatePatientRequest(BaseModel):
     pincode: str
     village_id: Optional[int] = None
     created_by: Optional[str] = None
+    unique_id: Optional[str] = None
 
 @app.post("/api/patients")
 def create_patient(req: CreatePatientRequest):
@@ -333,7 +334,7 @@ def create_patient(req: CreatePatientRequest):
         raise HTTPException(status_code=500, detail="Database not configured")
     try:
         import random
-        unique_id = str(random.randint(10000000000000, 99999999999999))
+        unique_id = req.unique_id or str(random.randint(10000000000000, 99999999999999))
         data = supabase.table("patients").insert({
             "unique_id": unique_id,
             "name": req.name,
@@ -646,10 +647,11 @@ def asha_login(req: AshaLoginRequest):
 class AshaReportRequest(BaseModel):
     reporter_id: str
     village_id: Optional[int] = None
+    patient_id: Optional[int] = None
     village_name: Optional[str] = None
     state: Optional[str] = None
-    age_group: str
-    gender: str
+    age_group: Optional[str] = None
+    gender: Optional[str] = None
     symptom: str
     pincode: Optional[str] = None
     latitude: Optional[float] = None
@@ -680,16 +682,16 @@ def asha_report(req: AshaReportRequest):
                     import urllib.parse
                     import json
                     q = urllib.parse.quote(f"{village_name}, {pincode}, India")
-                    req = urllib.request.Request(f"https://nominatim.openstreetmap.org/search?q={q}&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
-                    with urllib.request.urlopen(req) as response:
+                    geo_req = urllib.request.Request(f"https://nominatim.openstreetmap.org/search?q={q}&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
+                    with urllib.request.urlopen(geo_req) as response:
                         data = json.loads(response.read().decode())
                         if len(data) > 0:
                             lat = float(data[0]["lat"])
                             lon = float(data[0]["lon"])
                         else:
                             q2 = urllib.parse.quote(f"{pincode}, India")
-                            req2 = urllib.request.Request(f"https://nominatim.openstreetmap.org/search?q={q2}&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
-                            with urllib.request.urlopen(req2) as response2:
+                            geo_req2 = urllib.request.Request(f"https://nominatim.openstreetmap.org/search?q={q2}&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
+                            with urllib.request.urlopen(geo_req2) as response2:
                                 data2 = json.loads(response2.read().decode())
                                 if len(data2) > 0:
                                     lat = float(data2[0]["lat"])
@@ -722,8 +724,7 @@ def asha_report(req: AshaReportRequest):
     data = {
         "reporter_id": req.reporter_id,
         "village_id": vid,
-
-
+        "patient_id": req.patient_id,
         "age_group": req.age_group,
         "gender": req.gender,
         "symptom": req.symptom,
