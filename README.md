@@ -27,6 +27,8 @@ Traditional public health reporting in developing regions suffers from severe fr
 
 ## 2. System Architecture
 
+![MediSentinel Architecture Diagram](architecture_diagram.png)
+
 ```mermaid
 graph TD
     subgraph Grassroots Field Layer
