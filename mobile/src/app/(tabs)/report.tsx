@@ -158,6 +158,19 @@ export default function ReportScreen() {
   const router = useRouter();
   const navigation = useNavigation();
 
+  const getAssignedPincode = (u: any, pin?: string) => {
+    const rawPin = u?.pincode ? String(u.pincode).replace(/\s+/g, '').trim() : '';
+    if (/^\d{6}$/.test(rawPin)) return rawPin;
+    if (pin) {
+      const cleanPin = String(pin).replace(/\s+/g, '').trim();
+      if (/^\d{6}$/.test(cleanPin)) return cleanPin;
+    }
+    const rawVillage = u?.village ? String(u.village).replace(/\s+/g, '').trim() : '';
+    if (/^\d{6}$/.test(rawVillage)) return rawVillage;
+    if (rawPin) return rawPin;
+    return '600014';
+  };
+
   useEffect(() => {
     fetchUser();
   }, []);
@@ -168,13 +181,28 @@ export default function ReportScreen() {
       router.replace('/');
       return;
     }
-    const u = JSON.parse(storedUser);
+    let u = JSON.parse(storedUser);
+
+    try {
+      const res = await fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL}/api/users/${u.id}`);
+      if (res.ok) {
+        const fresh = await res.json();
+        if (fresh?.user) {
+          u = fresh.user;
+          await AsyncStorage.setItem('user', JSON.stringify(u));
+        }
+      }
+    } catch (e) {}
+
     setUser(u);
-    if (u.pincode) {
-       setPincode(u.pincode);
-       fetchPincodeDetails(u.pincode, u.village);
+    const pin = getAssignedPincode(u);
+    setPincode(pin);
+    if (pin && /^\d{6}$/.test(pin)) {
+       fetchPincodeDetails(pin, u.village);
+       fetchPatients(`${pin},${u.village || ''}`);
+    } else {
+       fetchPatients(u.village || pin);
     }
-    fetchPatients(u.village);
   };
 
   const fetchPatients = async (pin: string) => {
@@ -246,9 +274,10 @@ export default function ReportScreen() {
     setLoading(true);
     const symptomString = selectedSymptoms.join(', ');
 
+    const assignedPin = getAssignedPincode(user, pincode);
     let lat = user.latitude;
     let lng = user.longitude;
-    let pin = pincode || user.village;
+    let pin = assignedPin || pincode;
     let locName = selectedLocality || user.village;
 
     try {
@@ -264,15 +293,17 @@ export default function ReportScreen() {
         });
 
         if (reverseGeocode && reverseGeocode.length > 0 && reverseGeocode[0].postalCode) {
-          const detectedPin = reverseGeocode[0].postalCode.trim();
-          const assignedPin = (user.village || pincode || '').trim();
-          if (assignedPin && detectedPin !== assignedPin) {
-            setLoading(false);
-            Alert.alert(
-              'Location Mismatch',
-              `You are registered to pincode ${assignedPin}. ASHA workers can only submit reports from within their assigned jurisdiction.\n\nDetected GPS Pincode: ${detectedPin}`
-            );
-            return;
+          const detectedPin = String(reverseGeocode[0].postalCode).replace(/\s+/g, '').trim();
+          const cleanAssigned = String(assignedPin).replace(/\s+/g, '').trim();
+          if (/^\d{6}$/.test(cleanAssigned) && /^\d{6}$/.test(detectedPin)) {
+            if (detectedPin !== cleanAssigned) {
+              setLoading(false);
+              Alert.alert(
+                'Location Mismatch',
+                `You are registered to pincode ${cleanAssigned}. ASHA workers can only submit reports from within their assigned pincode.\n\nDetected GPS Pincode: ${detectedPin}`
+              );
+              return;
+            }
           }
         }
       } else {
@@ -356,7 +387,14 @@ export default function ReportScreen() {
             
             <View style={{ backgroundColor: '#ffffff', borderRadius: 8, padding: 12, borderWidth: 1, borderColor: '#e2e8f0', marginBottom: 10 }}>
               <Text style={{ fontSize: 11, color: '#64748b', textTransform: 'uppercase', fontWeight: 'bold' }}>Assigned Pincode</Text>
-              <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#0f172a', marginTop: 2 }}>📍 {user.village || pincode}</Text>
+              <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#0f172a', marginTop: 2 }}>
+                📍 {getAssignedPincode(user, pincode) || '600014'}
+              </Text>
+              {user.village && user.village !== getAssignedPincode(user, pincode) ? (
+                <Text style={{ fontSize: 13, color: '#64748b', marginTop: 4 }}>
+                  Registered Locality: <Text style={{ color: '#0f172a', fontWeight: '500' }}>{user.village}</Text>
+                </Text>
+              ) : null}
             </View>
 
             {places.length > 0 && (

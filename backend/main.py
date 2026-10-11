@@ -358,7 +358,11 @@ def get_patients(pincode: Optional[str] = None):
     try:
         query = supabase.table("patients").select("*")
         if pincode:
-            query = query.eq("pincode", pincode)
+            pins = [p.strip() for p in pincode.split(",") if p.strip()]
+            if len(pins) == 1:
+                query = query.eq("pincode", pins[0])
+            elif len(pins) > 1:
+                query = query.in_("pincode", pins)
         data = query.execute()
         return {"status": "success", "data": data.data}
     except Exception as e:
@@ -674,6 +678,13 @@ def asha_login(req: AshaLoginRequest):
         
     return {"status": "success", "user": user}
 
+@app.get("/api/users/{user_id}")
+def get_user_profile(user_id: str):
+    res = supabase.table('users').select('*').eq('id', user_id).execute()
+    if not res.data:
+        raise HTTPException(status_code=404, detail="User not found")
+    return {"status": "success", "user": res.data[0]}
+
 class AshaReportRequest(BaseModel):
     reporter_id: str
     village_id: Optional[int] = None
@@ -697,9 +708,18 @@ def asha_report(req: AshaReportRequest):
     if user_data.get("status") != "approved":
         raise HTTPException(status_code=403, detail=f"Account is {user_data.get('status', 'unapproved')}. Only approved ASHA workers can submit reports.")
     
-    assigned_pincode = user_data.get('village') or user_data.get('pincode')
-    if req.pincode and assigned_pincode and str(req.pincode).strip() != str(assigned_pincode).strip():
-        raise HTTPException(status_code=403, detail=f"ASHA workers can only submit reports from their registered pincode ({assigned_pincode}).")
+    # Prioritize true 6-digit postal code over locality name
+    assigned_pincode = None
+    if user_data.get('pincode') and str(user_data.get('pincode')).strip().isdigit() and len(str(user_data.get('pincode')).strip()) == 6:
+        assigned_pincode = str(user_data.get('pincode')).strip()
+    elif user_data.get('village') and str(user_data.get('village')).strip().isdigit() and len(str(user_data.get('village')).strip()) == 6:
+        assigned_pincode = str(user_data.get('village')).strip()
+    elif user_data.get('pincode'):
+        assigned_pincode = str(user_data.get('pincode')).strip()
+
+    if req.pincode and assigned_pincode and str(req.pincode).strip().isdigit() and assigned_pincode.isdigit():
+        if str(req.pincode).strip() != assigned_pincode:
+            raise HTTPException(status_code=403, detail=f"ASHA workers can only submit reports from their registered pincode ({assigned_pincode}).")
 
     vid = req.village_id
     if not vid:

@@ -22,13 +22,39 @@ export default function PatientsScreen() {
     loadData();
   }, []);
 
+  const getAssignedPincode = (u: any) => {
+    const rawPin = u?.pincode ? String(u.pincode).replace(/\s+/g, '').trim() : '';
+    if (/^\d{6}$/.test(rawPin)) return rawPin;
+    const rawVillage = u?.village ? String(u.village).replace(/\s+/g, '').trim() : '';
+    if (/^\d{6}$/.test(rawVillage)) return rawVillage;
+    if (rawPin) return rawPin;
+    return '600014';
+  };
+
+  const refreshUserPatients = (u: any) => {
+    const assignedPin = getAssignedPincode(u);
+    const queryPins = u?.village ? `${assignedPin},${u.village}` : assignedPin;
+    fetchPatients(queryPins);
+  };
+
   const loadData = async () => {
     try {
       const userStr = await AsyncStorage.getItem('user');
       if (userStr) {
-        const userData = JSON.parse(userStr);
+        let userData = JSON.parse(userStr);
+        try {
+          const res = await fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL}/api/users/${userData.id}`);
+          if (res.ok) {
+            const fresh = await res.json();
+            if (fresh?.user) {
+              userData = fresh.user;
+              await AsyncStorage.setItem('user', JSON.stringify(userData));
+            }
+          }
+        } catch (e) {}
+
         setUser(userData);
-        fetchPatients(userData.village);
+        refreshUserPatients(userData);
       }
     } catch (e) {
       console.error(e);
@@ -95,12 +121,13 @@ export default function PatientsScreen() {
         if (data.status === 'success') {
           Alert.alert('Success', 'Patient updated successfully!');
           setShowModal(false);
-          fetchPatients(user.village);
+          refreshUserPatients(user);
         } else {
           Alert.alert('Error', data.detail || 'Could not update patient');
         }
       } else {
         // Create new patient
+        const assignedPin = getAssignedPincode(user);
         const res = await fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL}/api/patients`, {
           method: 'POST',
           headers: {
@@ -112,7 +139,7 @@ export default function PatientsScreen() {
             gender,
             address: address.trim(),
             abha_id: abha.trim() || null,
-            pincode: user.village,
+            pincode: assignedPin,
             created_by: user.id,
             unique_id: uniqueId,
           }),
@@ -121,7 +148,7 @@ export default function PatientsScreen() {
         if (data.status === 'success') {
           Alert.alert('Success', 'Patient added successfully!');
           setShowModal(false);
-          fetchPatients(user.village);
+          refreshUserPatients(user);
         } else {
           Alert.alert('Error', data.detail || 'Could not save patient');
         }

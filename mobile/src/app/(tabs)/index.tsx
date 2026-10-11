@@ -50,16 +50,38 @@ export default function HomeScreen() {
     router.replace('/');
   };
 
+  const getAssignedPincode = (u: any) => {
+    const rawPin = u?.pincode ? String(u.pincode).replace(/\s+/g, '').trim() : '';
+    if (/^\d{6}$/.test(rawPin)) return rawPin;
+    const rawVillage = u?.village ? String(u.village).replace(/\s+/g, '').trim() : '';
+    if (/^\d{6}$/.test(rawVillage)) return rawVillage;
+    if (rawPin) return rawPin;
+    return '600014';
+  };
+
   useEffect(() => {
     const loadUserAndStats = async () => {
       try {
         const userStr = await AsyncStorage.getItem('user');
         if (userStr) {
-          const userData = JSON.parse(userStr);
+          let userData = JSON.parse(userStr);
+          try {
+            const res = await fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL}/api/users/${userData.id}`);
+            if (res.ok) {
+              const fresh = await res.json();
+              if (fresh?.user) {
+                userData = fresh.user;
+                await AsyncStorage.setItem('user', JSON.stringify(userData));
+              }
+            }
+          } catch (e) {}
+
           setUser(userData);
+          const pin = getAssignedPincode(userData);
+          const queryPins = userData.village ? `${pin},${userData.village}` : pin;
           
           // Fetch patients to count them
-          const res = await fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL}/api/patients?pincode=${userData.village}`);
+          const res = await fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL}/api/patients?pincode=${queryPins}`);
           const data = await res.json();
           if (data.status === 'success') {
             setStats({ totalPatients: data.data.length });
@@ -82,6 +104,8 @@ export default function HomeScreen() {
     );
   }
 
+  const assignedPincode = getAssignedPincode(user);
+
   return (
     <View style={styles.container}>
       <View style={styles.card}>
@@ -90,8 +114,13 @@ export default function HomeScreen() {
         
         <View style={styles.statContainer}>
           <View style={[styles.statBox, { marginBottom: 12 }]}>
-            <Text style={styles.statLabel}>Village Pincode</Text>
-            <Text style={styles.statValue}>{user?.village || 'Unknown'}</Text>
+            <Text style={styles.statLabel}>Assigned Pincode</Text>
+            <Text style={styles.statValue}>📍 {assignedPincode}</Text>
+            {user?.village && user?.village !== assignedPincode ? (
+              <Text style={{ fontSize: 13, color: '#64748b', marginTop: 4 }}>
+                Locality: <Text style={{ color: '#0f172a', fontWeight: '600' }}>{user.village}</Text>
+              </Text>
+            ) : null}
           </View>
           <View style={styles.statBox}>
             <Text style={styles.statLabel}>Total Patients Managed</Text>
@@ -156,10 +185,22 @@ export default function HomeScreen() {
                   <Feather name="map-pin" size={16} color="#059669" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.profileDetailLabel}>Assigned Village / Pincode</Text>
-                  <Text style={styles.profileDetailValue}>{user?.village || 'Unknown'}</Text>
+                  <Text style={styles.profileDetailLabel}>Assigned Pincode</Text>
+                  <Text style={styles.profileDetailValue}>{assignedPincode}</Text>
                 </View>
               </View>
+
+              {user?.village && user?.village !== assignedPincode ? (
+                <View style={styles.profileDetailRow}>
+                  <View style={styles.profileDetailIcon}>
+                    <Feather name="navigation" size={16} color="#059669" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.profileDetailLabel}>Registered Locality</Text>
+                    <Text style={styles.profileDetailValue}>{user.village}</Text>
+                  </View>
+                </View>
+              ) : null}
 
               <View style={styles.profileDetailRow}>
                 <View style={styles.profileDetailIcon}>
@@ -167,7 +208,7 @@ export default function HomeScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.profileDetailLabel}>Phone Number</Text>
-                  <Text style={styles.profileDetailValue}>{user?.phone || 'Not Specified'}</Text>
+                  <Text style={styles.profileDetailValue}>{user?.phone_number || user?.phone || 'Not Specified'}</Text>
                 </View>
               </View>
 
