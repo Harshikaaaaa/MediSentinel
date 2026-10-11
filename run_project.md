@@ -1,4 +1,4 @@
-# 🚀 MediSentinel — Complete Beginner's Quickstart Guide (Noob-Friendly)
+# 🚀 MediSentinel — Complete Beginner's Quickstart Guide 
 
 Welcome to **MediSentinel**! This guide is written specifically for beginners. You don't need to be an expert programmer or know how to configure servers. Just follow these steps step-by-step.
 
@@ -97,6 +97,7 @@ If you want to test the mobile app with real phone GPS:
 2. In a new terminal window, navigate to the `mobile` folder:
    ```bash
    cd mobile
+   ipconfig -- paste your wifi ipv4 in the backend of mobile .env file
    npm install
    npx expo start
    ```
