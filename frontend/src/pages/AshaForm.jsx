@@ -3,7 +3,6 @@ import { FileText, CheckCircle, Plus, X, MapPin, Shield, ShieldCheck, AlertTrian
 import { supabase } from '../lib/supabaseClient';
 import { useTranslation } from 'react-i18next';
 import HumanBodySelector from '../components/HumanBodySelector';
-import OutbreakBanner from '../components/OutbreakBanner';
 
 const REGION_SYMPTOM_MAP = {
   'head': [
@@ -315,8 +314,6 @@ export default function AshaForm() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
-      {/* 50 km Radius Warning Yellow/Orange Banner */}
-      <OutbreakBanner />
 
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="bg-blue-600 p-6 text-white">

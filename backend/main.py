@@ -139,21 +139,50 @@ def report_symptom(report: SymptomReport):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+import math
+
+def calculate_haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    R = 6371.0 # Earth radius in kilometers
+    dlat = math.radians(lat2 - lat1)
+    dlon = math.radians(lon2 - lon1)
+    a = math.sin(dlat / 2)**2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2)**2
+    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+    return R * c
+
 @app.get("/api/villages")
 def get_villages(user_id: Optional[str] = None):
     if not supabase:
         raise HTTPException(status_code=500, detail="Database not configured")
         
     try:
-        query = supabase.table("villages").select("*")
         user = _get_user_filter(user_id)
         if user and user.get("role") == "Doctor":
-            v_ids = _get_doctor_village_ids(supabase, user)
-            if v_ids:
-                query = query.in_("id", v_ids)
-            else:
-                return {"status": "success", "data": []}
-        data = query.execute()
+            jurisdiction_v_ids = _get_doctor_village_ids(supabase, user)
+            
+            # Find doctor's reference coordinates
+            ref_lat, ref_lon = None, None
+            if jurisdiction_v_ids:
+                v_res = supabase.table("villages").select("latitude, longitude").in_("id", jurisdiction_v_ids).execute()
+                for v in v_res.data:
+                    if v.get("latitude") and v.get("longitude"):
+                        ref_lat, ref_lon = float(v["latitude"]), float(v["longitude"])
+                        break
+            if ref_lat is None or ref_lon is None:
+                if user.get("latitude") and user.get("longitude"):
+                    ref_lat, ref_lon = float(user["latitude"]), float(user["longitude"])
+            
+            all_villages = supabase.table("villages").select("*").execute().data
+            matched = []
+            for v in all_villages:
+                if v["id"] in jurisdiction_v_ids:
+                    matched.append(v)
+                elif ref_lat and ref_lon and v.get("latitude") and v.get("longitude"):
+                    dist_km = calculate_haversine_km(ref_lat, ref_lon, float(v["latitude"]), float(v["longitude"]))
+                    if dist_km <= 250.0:
+                        matched.append(v)
+            return {"status": "success", "data": matched}
+            
+        data = supabase.table("villages").select("*").execute()
         return {"status": "success", "data": data.data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -169,22 +198,26 @@ def fix_villages():
 def _get_user_filter(user_id: Optional[str]):
     if not user_id or not supabase:
         return None
-    user_data = supabase.table("users").select("role, pincode, assigned_district").eq("id", user_id).execute()
+    user_data = supabase.table("users").select("role, pincode, assigned_district, village, latitude, longitude").eq("id", user_id).execute()
     if user_data.data:
         return user_data.data[0]
     return None
 
 def _get_doctor_village_ids(supabase_client, user):
-    pincodes_str = user.get("pincode") or user.get("assigned_district") or ""
-    pincodes = [p.strip().lower() for p in pincodes_str.split(",") if p.strip()]
-    if not pincodes:
+    search_tokens = []
+    for k in ("pincode", "assigned_district", "village"):
+        val = user.get(k)
+        if val:
+            search_tokens.extend([x.strip().lower() for x in str(val).split(",") if x.strip()])
+    if not search_tokens:
         return []
-    v_data = supabase_client.table("villages").select("id, district, name").execute()
+    v_data = supabase_client.table("villages").select("id, district, name, state").execute()
     matched = []
     for v in v_data.data:
         v_dist = (v.get("district") or "").lower()
         v_name = (v.get("name") or "").lower()
-        if any(p in v_dist or p in v_name for p in pincodes):
+        v_state = (v.get("state") or "").lower()
+        if any(t in v_dist or t in v_name or t in v_state or v_name in t for t in search_tokens):
             matched.append(v["id"])
     return matched
 
@@ -194,29 +227,59 @@ def get_alerts(user_id: Optional[str] = None):
         raise HTTPException(status_code=500, detail="Database not configured")
         
     try:
-        query = supabase.table("alerts").select("*")
         user = _get_user_filter(user_id)
         if user and user.get("role") == "Doctor":
-            v_ids = _get_doctor_village_ids(supabase, user)
-            v_ids_str = ",".join(map(str, v_ids)) if v_ids else "0"
-            # Nationwide manual/high outbreaks + everything in their pincode
-            query = query.or_(f"village_id.in.({v_ids_str}),status.eq.Active,status.eq.High")
+            jurisdiction_v_ids = _get_doctor_village_ids(supabase, user)
+            
+            # Find doctor's reference coordinates
+            ref_lat, ref_lon = None, None
+            if jurisdiction_v_ids:
+                v_res = supabase.table("villages").select("latitude, longitude").in_("id", jurisdiction_v_ids).execute()
+                for v in v_res.data:
+                    if v.get("latitude") and v.get("longitude"):
+                        ref_lat, ref_lon = float(v["latitude"]), float(v["longitude"])
+                        break
+            if ref_lat is None or ref_lon is None:
+                if user.get("latitude") and user.get("longitude"):
+                    ref_lat, ref_lon = float(user["latitude"]), float(user["longitude"])
+                    
+            # Fetch all active alerts
+            alerts_data = supabase.table("alerts").select("*, villages(id, name, district, state, latitude, longitude)").neq("status", "Resolved").execute()
+            
+            filtered = []
+            for alert in alerts_data.data:
+                vid = alert.get("village_id")
+                is_jurisdiction = vid in jurisdiction_v_ids
+                v_info = alert.get("villages") or {}
+                v_lat = v_info.get("latitude")
+                v_lon = v_info.get("longitude")
+                
+                dist_km = None
+                if ref_lat is not None and ref_lon is not None and v_lat is not None and v_lon is not None:
+                    dist_km = round(calculate_haversine_km(ref_lat, ref_lon, float(v_lat), float(v_lon)), 1)
+                
+                # Doctor sees jurisdiction alerts PLUS regional outbreaks within 250 km
+                if is_jurisdiction or (dist_km is not None and dist_km <= 250.0):
+                    alert_copy = dict(alert)
+                    alert_copy["is_jurisdiction"] = is_jurisdiction
+                    alert_copy["distance_km"] = 0.0 if is_jurisdiction else dist_km
+                    filtered.append(alert_copy)
+                    
+            # Sort: Local jurisdiction alerts first (distance 0), then ascending by distance
+            filtered.sort(key=lambda a: (0 if a.get("is_jurisdiction") else 1, a.get("distance_km") or 999))
+            return {"status": "success", "data": filtered}
+            
         elif user and user.get("role") == "ASHA":
-            query = query.eq("status", "Active")
-        data = query.execute()
-        return {"status": "success", "data": data.data}
+            query = supabase.table("alerts").select("*, villages(id, name, district, state, latitude, longitude)").eq("status", "Active")
+            data = query.execute()
+            return {"status": "success", "data": data.data}
+        else:
+            # Admins or Officials see all
+            query = supabase.table("alerts").select("*, villages(id, name, district, state, latitude, longitude)")
+            data = query.execute()
+            return {"status": "success", "data": data.data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
-
-import math
-
-def calculate_haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    R = 6371.0 # Earth radius in kilometers
-    dlat = math.radians(lat2 - lat1)
-    dlon = math.radians(lon2 - lon1)
-    a = math.sin(dlat / 2)**2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2)**2
-    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-    return R * c
 
 @app.get("/api/asha/nearby-alerts")
 def get_nearby_asha_alerts(
@@ -228,11 +291,11 @@ def get_nearby_asha_alerts(
     if not supabase:
         raise HTTPException(status_code=500, detail="Database not configured")
     
-    ref_lat = latitude
-    ref_lon = longitude
+    ref_lat = None
+    ref_lon = None
 
-    # If coordinates not passed, look up from user profile
-    if (ref_lat is None or ref_lon is None) and user_id:
+    # Priority 1: Check ASHA worker's assigned jurisdiction in users profile
+    if user_id:
         try:
             u_res = supabase.table('users').select('latitude, longitude, village, pincode').eq('id', user_id).execute()
             if u_res.data:
@@ -241,14 +304,27 @@ def get_nearby_asha_alerts(
                     ref_lat = float(u_data['latitude'])
                     ref_lon = float(u_data['longitude'])
                 
-                # If still none, check if village coordinates exist in villages table
-                if (ref_lat is None or ref_lon is None) and u_data.get('village'):
-                    v_res = supabase.table('villages').select('latitude, longitude').eq('name', u_data.get('village')).execute()
-                    if v_res.data and v_res.data[0].get('latitude') and v_res.data[0].get('longitude'):
-                        ref_lat = float(v_res.data[0]['latitude'])
-                        ref_lon = float(v_res.data[0]['longitude'])
+                # If still none, check villages table by village name or pincode
+                if ref_lat is None or ref_lon is None:
+                    v_name = (u_data.get('village') or '').lower()
+                    p_code = (u_data.get('pincode') or '').strip()
+                    v_res = supabase.table('villages').select('latitude, longitude, district, name').execute()
+                    for v in v_res.data:
+                        vn = (v.get('name') or '').lower()
+                        vd = (v.get('district') or '').lower()
+                        if (v_name and (v_name in vn or vn in v_name)) or (p_code and p_code in vd):
+                            if v.get('latitude') is not None and v.get('longitude') is not None:
+                                ref_lat = float(v['latitude'])
+                                ref_lon = float(v['longitude'])
+                                break
         except Exception as e:
             print("Error finding worker coordinates:", e)
+
+    # Priority 2: Fallback to explicitly passed coordinates (e.g. from mobile GPS)
+    if ref_lat is None or ref_lon is None:
+        if latitude is not None and longitude is not None:
+            ref_lat = latitude
+            ref_lon = longitude
 
     if ref_lat is None or ref_lon is None:
         return {"status": "success", "alerts": [], "message": "Worker coordinates unavailable"}

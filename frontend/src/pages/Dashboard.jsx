@@ -1,9 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
+import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from 'react-leaflet';
 import { Map as MapIcon, AlertTriangle, Activity } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { useTranslation } from 'react-i18next';
 import 'leaflet/dist/leaflet.css';
+
+function MapController({ villages }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!villages || villages.length === 0) return;
+    const valid = villages.filter(v => v.latitude && v.longitude);
+    if (valid.length === 1) {
+      map.setView([valid[0].latitude, valid[0].longitude], 12);
+    } else if (valid.length > 1) {
+      const bounds = valid.map(v => [v.latitude, v.longitude]);
+      map.fitBounds(bounds, { padding: [50, 50], maxZoom: 10 });
+    }
+  }, [villages, map]);
+  return null;
+}
 
 export default function Dashboard({ role, userId, assignedPincodes }) {
   const { t } = useTranslation();
@@ -18,10 +33,11 @@ export default function Dashboard({ role, userId, assignedPincodes }) {
     const fetchData = async () => {
       try {
         const baseUrl = import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000';
+        const urlParams = userId ? `?user_id=${userId}` : '';
         const [vRes, aRes, actRes] = await Promise.all([
-          fetch(`${baseUrl}/api/villages?user_id=${userId}`),
-          fetch(`${baseUrl}/api/alerts?user_id=${userId}`),
-          fetch(`${baseUrl}/api/activity/recent?user_id=${userId}`)
+          fetch(`${baseUrl}/api/villages${urlParams}`),
+          fetch(`${baseUrl}/api/alerts${urlParams}`),
+          fetch(`${baseUrl}/api/activity/recent${urlParams}`)
         ]);
         
         const [vData, aData, actData] = await Promise.all([
@@ -36,7 +52,7 @@ export default function Dashboard({ role, userId, assignedPincodes }) {
       }
     };
     fetchData();
-  }, []);
+  }, [userId]);
 
   const getVillageMarkerStyle = (villageAlerts, userId) => {
     if (villageAlerts.length === 0) return { color: '#10b981', fillColor: '#10b981', fillOpacity: 0.7 };
@@ -153,11 +169,12 @@ export default function Dashboard({ role, userId, assignedPincodes }) {
           </div>
         </div>
         <div className="h-[600px] w-full z-0 bg-slate-100 relative">
-          <MapContainer center={[31.8, 76.5]} zoom={7} scrollWheelZoom={true} style={{ height: '100%', width: '100%' }}>
+          <MapContainer center={[20.5937, 78.9629]} zoom={5} scrollWheelZoom={true} style={{ height: '100%', width: '100%' }}>
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
+            <MapController villages={villages} />
             {villages.map((v) => {
               const villageAlerts = alerts.filter(a => a.village_id === v.id);
               return (
@@ -199,7 +216,9 @@ export default function Dashboard({ role, userId, assignedPincodes }) {
               <AlertTriangle className="h-5 w-5 text-red-700" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-slate-800">{t('active_alerts', 'Active Alerts')} ({alerts.length})</h2>
+              <h2 className="text-lg font-semibold text-slate-800">
+                {role === 'Doctor' ? 'Regional Outbreak Radar (250 km)' : t('active_alerts', 'Active Alerts')} ({alerts.length})
+              </h2>
               <p className="text-xs text-emerald-600 font-medium">AI systems online: 3</p>
             </div>
           </div>
@@ -237,18 +256,34 @@ export default function Dashboard({ role, userId, assignedPincodes }) {
             </div>
           ) : (
             alerts.map(alert => {
-              const v = villages.find(v => v.id === alert.village_id);
+              const v = alert.villages || villages.find(v => v.id === alert.village_id);
+              const villageName = alert.villages?.name || v?.name || t('unknown_village', 'Unknown Village');
+              const districtName = alert.villages?.district || v?.district || '';
               return (
                 <div key={alert.id} className="bg-red-50/50 border border-red-100 p-4 rounded-xl">
                   <div className="flex justify-between items-start mb-2">
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                      {translateSymptom(alert.symptom)}
-                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                        {translateSymptom(alert.symptom)}
+                      </span>
+                      {alert.is_jurisdiction ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700">
+                          {t('my_jurisdiction', 'Your Jurisdiction')}
+                        </span>
+                      ) : alert.distance_km != null ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-100 text-amber-800">
+                          ~{alert.distance_km} km (Regional)
+                        </span>
+                      ) : null}
+                    </div>
                     <span className="text-xs text-slate-500">
                       {new Date(alert.created_at).toLocaleDateString()}
                     </span>
                   </div>
-                  <h3 className="font-semibold text-slate-800">{v?.name || t('unknown_village', 'Unknown Village')}</h3>
+                  <h3 className="font-semibold text-slate-800">
+                    {villageName}
+                    {districtName && <span className="text-xs font-normal text-slate-500 ml-2">({districtName})</span>}
+                  </h3>
                   <p className="text-sm text-slate-600 mt-1">
                     {t('threshold_breached', 'Threshold breached')}: <strong>{alert.case_count} {t('cases', 'cases')}</strong> {t('cases_reported_7_days', 'reported in 7 days')}.
                   </p>
