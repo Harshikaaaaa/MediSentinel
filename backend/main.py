@@ -364,6 +364,36 @@ def get_patients(pincode: Optional[str] = None):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+class UpdatePatientRequest(BaseModel):
+    name: Optional[str] = None
+    age_group: Optional[str] = None
+    gender: Optional[str] = None
+    address: Optional[str] = None
+    abha_id: Optional[str] = None
+
+@app.put("/api/patients/{patient_id}")
+def update_patient(patient_id: int, req: UpdatePatientRequest):
+    if not supabase:
+        raise HTTPException(status_code=500, detail="Database not configured")
+    try:
+        update_data = {}
+        if req.name is not None:
+            update_data["name"] = req.name
+        if req.age_group is not None:
+            update_data["age_group"] = req.age_group
+        if req.gender is not None:
+            update_data["gender"] = req.gender
+        if req.address is not None:
+            update_data["address"] = req.address
+        if req.abha_id is not None:
+            update_data["abha_id"] = req.abha_id
+            
+        data = supabase.table("patients").update(update_data).eq("id", patient_id).execute()
+        return {"status": "success", "data": data.data}
+    except Exception as e:
+        print("ERROR in update_patient:", str(e))
+        raise HTTPException(status_code=500, detail=str(e))
+
 @app.get("/api/users")
 def get_users():
     if not supabase:
@@ -659,54 +689,62 @@ class AshaReportRequest(BaseModel):
 
 @app.post("/api/asha/report")
 def asha_report(req: AshaReportRequest):
+    # Verify reporter approval and assigned jurisdiction
+    user_check = supabase.table('users').select('village, pincode, status, role, latitude, longitude').eq('id', req.reporter_id).execute()
+    if not user_check.data:
+        raise HTTPException(status_code=404, detail="Reporter not found")
+    user_data = user_check.data[0]
+    if user_data.get("status") != "approved":
+        raise HTTPException(status_code=403, detail=f"Account is {user_data.get('status', 'unapproved')}. Only approved ASHA workers can submit reports.")
+    
+    assigned_pincode = user_data.get('village') or user_data.get('pincode')
+    if req.pincode and assigned_pincode and str(req.pincode).strip() != str(assigned_pincode).strip():
+        raise HTTPException(status_code=403, detail=f"ASHA workers can only submit reports from their registered pincode ({assigned_pincode}).")
+
     vid = req.village_id
     if not vid:
-        # Resolve village from user's registered locality if not provided
-        user_res = supabase.table('users').select('village, pincode, latitude, longitude').eq('id', req.reporter_id).execute()
-        if user_res.data:
-            user_data = user_res.data[0]
-            village_name = req.village_name or user_data.get('village') or 'Unknown Location'
-            pincode = req.pincode or user_data.get('pincode') or 'Unknown'
-            
-            # Check if this village already exists
-            v_res = supabase.table('villages').select('id').eq('name', village_name).execute()
-            if v_res.data:
-                vid = v_res.data[0]['id']
-            else:
-                lat = req.latitude or user_data.get('latitude')
-                lon = req.longitude or user_data.get('longitude')
-                # Do not use user's latitude if we are creating a new village! The user's home is not the village's center.
-                lat, lon = None, None
-                try:
-                    import urllib.request
-                    import urllib.parse
-                    import json
-                    q = urllib.parse.quote(f"{village_name}, {pincode}, India")
-                    geo_req = urllib.request.Request(f"https://nominatim.openstreetmap.org/search?q={q}&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
-                    with urllib.request.urlopen(geo_req) as response:
-                        data = json.loads(response.read().decode())
-                        if len(data) > 0:
-                            lat = float(data[0]["lat"])
-                            lon = float(data[0]["lon"])
-                        else:
-                            q2 = urllib.parse.quote(f"{pincode}, India")
-                            geo_req2 = urllib.request.Request(f"https://nominatim.openstreetmap.org/search?q={q2}&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
-                            with urllib.request.urlopen(geo_req2) as response2:
-                                data2 = json.loads(response2.read().decode())
-                                if len(data2) > 0:
-                                    lat = float(data2[0]["lat"])
-                                    lon = float(data2[0]["lon"])
-                except Exception:
-                        pass
-                new_v = supabase.table('villages').insert({
-                    "name": village_name,
-                    "district": pincode,
-                    "state": req.state or "Unknown",
-                    "latitude": lat or 20.5937,
-                    "longitude": lon or 78.9629,
-                    "population": 1000
-                }).execute()
-                vid = new_v.data[0]['id']
+        village_name = req.village_name or user_data.get('village') or 'Unknown Location'
+        pincode = req.pincode or assigned_pincode or 'Unknown'
+        
+        # Check if this village already exists
+        v_res = supabase.table('villages').select('id').eq('name', village_name).execute()
+        if v_res.data:
+            vid = v_res.data[0]['id']
+        else:
+            lat = req.latitude or user_data.get('latitude')
+            lon = req.longitude or user_data.get('longitude')
+            # Do not use user's latitude if we are creating a new village! The user's home is not the village's center.
+            lat, lon = None, None
+            try:
+                import urllib.request
+                import urllib.parse
+                import json
+                q = urllib.parse.quote(f"{village_name}, {pincode}, India")
+                geo_req = urllib.request.Request(f"https://nominatim.openstreetmap.org/search?q={q}&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
+                with urllib.request.urlopen(geo_req) as response:
+                    data = json.loads(response.read().decode())
+                    if len(data) > 0:
+                        lat = float(data[0]["lat"])
+                        lon = float(data[0]["lon"])
+                    else:
+                        q2 = urllib.parse.quote(f"{pincode}, India")
+                        geo_req2 = urllib.request.Request(f"https://nominatim.openstreetmap.org/search?q={q2}&format=json&limit=1", headers={"User-Agent": "MediSentinel/1.0"})
+                        with urllib.request.urlopen(geo_req2) as response2:
+                            data2 = json.loads(response2.read().decode())
+                            if len(data2) > 0:
+                                lat = float(data2[0]["lat"])
+                                lon = float(data2[0]["lon"])
+            except Exception:
+                pass
+            new_v = supabase.table('villages').insert({
+                "name": village_name,
+                "district": pincode,
+                "state": req.state or "Unknown",
+                "latitude": lat or 20.5937,
+                "longitude": lon or 78.9629,
+                "population": 1000
+            }).execute()
+            vid = new_v.data[0]['id']
     else:
         # Ensure village exists if ID was provided directly
         v_res = supabase.table('villages').select('id').eq('id', vid).execute()

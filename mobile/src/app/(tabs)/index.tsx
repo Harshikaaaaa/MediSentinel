@@ -1,17 +1,52 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect, useLayoutEffect } from 'react';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Modal } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useRouter } from 'expo-router';
+import { useRouter, useNavigation } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 
 export default function HomeScreen() {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState<any>(null);
   const [stats, setStats] = useState({ totalPatients: 0 });
   const [loading, setLoading] = useState(true);
+  const [profileVisible, setProfileVisible] = useState(false);
   const router = useRouter();
+  const navigation = useNavigation();
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <TouchableOpacity
+          onPress={() => setProfileVisible(true)}
+          style={styles.headerProfileButton}
+          activeOpacity={0.7}
+        >
+          <View style={styles.headerProfileBadge}>
+            <Feather name="user" size={18} color="#059669" />
+          </View>
+        </TouchableOpacity>
+      ),
+    });
+  }, [navigation]);
 
   const handleLogout = async () => {
-    await AsyncStorage.removeItem('user');
+    try {
+      setProfileVisible(false);
+      await AsyncStorage.removeItem('user');
+      setUser(null);
+      const parentNav = navigation.getParent();
+      if (parentNav) {
+        parentNav.reset({
+          index: 0,
+          routes: [{ name: 'index' }],
+        });
+        return;
+      }
+    } catch (e) {
+      console.error('Logout error:', e);
+    }
+    try {
+      router.dismissAll();
+    } catch (e) {}
     router.replace('/');
   };
 
@@ -50,12 +85,7 @@ export default function HomeScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.card}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text style={styles.title}>ASHA Portal</Text>
-          <TouchableOpacity onPress={handleLogout} style={{ padding: 8, backgroundColor: '#fee2e2', borderRadius: 8 }}>
-            <Feather name="log-out" size={20} color="#ef4444" />
-          </TouchableOpacity>
-        </View>
+        <Text style={styles.title}>ASHA Portal</Text>
         <Text style={styles.subtitle}>Welcome back, {user?.full_name}</Text>
         
         <View style={styles.statContainer}>
@@ -68,7 +98,102 @@ export default function HomeScreen() {
             <Text style={styles.statValue}>{stats.totalPatients}</Text>
           </View>
         </View>
+
+        <TouchableOpacity 
+          style={styles.cardLogoutButton} 
+          onPress={handleLogout}
+          activeOpacity={0.7}
+        >
+          <Feather name="log-out" size={16} color="#ef4444" style={{ marginRight: 8 }} />
+          <Text style={styles.cardLogoutText}>Log Out</Text>
+        </TouchableOpacity>
       </View>
+
+      {/* Profile Details Modal */}
+      <Modal
+        visible={profileVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setProfileVisible(false)}
+      >
+        <TouchableOpacity 
+          style={styles.modalOverlay} 
+          activeOpacity={1} 
+          onPress={() => setProfileVisible(false)}
+        >
+          <TouchableOpacity 
+            style={styles.profileModalCard} 
+            activeOpacity={1} 
+            onPress={(e) => e.stopPropagation?.()}
+          >
+            {/* Modal Header */}
+            <View style={styles.profileModalHeader}>
+              <Text style={styles.profileModalTitle}>ASHA Profile</Text>
+              <TouchableOpacity 
+                onPress={() => setProfileVisible(false)}
+                style={styles.closeBtn}
+              >
+                <Feather name="x" size={20} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Profile Avatar & Info */}
+            <View style={styles.profileAvatarSection}>
+              <View style={styles.profileAvatarLarge}>
+                <Feather name="user" size={38} color="#059669" />
+              </View>
+              <Text style={styles.profileName}>{user?.full_name || 'ASHA Worker'}</Text>
+              <View style={styles.badgePill}>
+                <Feather name="shield" size={12} color="#059669" style={{ marginRight: 4 }} />
+                <Text style={styles.badgeText}>Registered ASHA Agent</Text>
+              </View>
+            </View>
+
+            {/* Details */}
+            <View style={styles.profileDetailsList}>
+              <View style={styles.profileDetailRow}>
+                <View style={styles.profileDetailIcon}>
+                  <Feather name="map-pin" size={16} color="#059669" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.profileDetailLabel}>Assigned Village / Pincode</Text>
+                  <Text style={styles.profileDetailValue}>{user?.village || 'Unknown'}</Text>
+                </View>
+              </View>
+
+              <View style={styles.profileDetailRow}>
+                <View style={styles.profileDetailIcon}>
+                  <Feather name="phone" size={16} color="#059669" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.profileDetailLabel}>Phone Number</Text>
+                  <Text style={styles.profileDetailValue}>{user?.phone || 'Not Specified'}</Text>
+                </View>
+              </View>
+
+              <View style={[styles.profileDetailRow, { marginBottom: 0 }]}>
+                <View style={styles.profileDetailIcon}>
+                  <Feather name="users" size={16} color="#059669" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.profileDetailLabel}>Patients Registered</Text>
+                  <Text style={styles.profileDetailValue}>{stats.totalPatients} Patients</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Logout Button */}
+            <TouchableOpacity 
+              style={styles.profileLogoutBtn} 
+              onPress={handleLogout}
+              activeOpacity={0.8}
+            >
+              <Feather name="log-out" size={18} color="#ffffff" style={{ marginRight: 8 }} />
+              <Text style={styles.profileLogoutText}>Log Out</Text>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 }
@@ -83,6 +208,19 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  headerProfileButton: {
+    marginRight: 16,
+  },
+  headerProfileBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#ecfdf5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#059669',
   },
   card: {
     backgroundColor: '#ffffff',
@@ -124,5 +262,137 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: 'bold',
     color: '#059669',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  profileModalCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 22,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.15,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  profileModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  profileModalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#0f172a',
+  },
+  closeBtn: {
+    padding: 6,
+    borderRadius: 18,
+    backgroundColor: '#f1f5f9',
+  },
+  profileAvatarSection: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  profileAvatarLarge: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#ecfdf5',
+    borderWidth: 2,
+    borderColor: '#a7f3d0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  profileName: {
+    fontSize: 19,
+    fontWeight: 'bold',
+    color: '#0f172a',
+    marginBottom: 6,
+  },
+  badgePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  badgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#15803d',
+  },
+  profileDetailsList: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 20,
+  },
+  profileDetailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  profileDetailIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  profileDetailLabel: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '500',
+    textTransform: 'uppercase',
+  },
+  profileDetailValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1e293b',
+    marginTop: 1,
+  },
+  profileLogoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ef4444',
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  profileLogoutText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  cardLogoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fef2f2',
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    paddingVertical: 12,
+    borderRadius: 8,
+    marginTop: 16,
+  },
+  cardLogoutText: {
+    color: '#ef4444',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });

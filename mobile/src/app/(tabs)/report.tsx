@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView, ActivityIndicator } from 'react-native';
-import { useRouter } from 'expo-router';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView, ActivityIndicator, Modal, FlatList } from 'react-native';
+import { useRouter, useNavigation } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
+import { Feather } from '@expo/vector-icons';
 import HumanBodySelector from '../../components/HumanBodySelector';
 
 const REGION_SYMPTOM_MAP: Record<string, string[]> = {
@@ -81,8 +82,10 @@ const SYMPTOMS_DICT: Record<string, string[]> = {
 
 export default function ReportScreen() {
   const [selectedPatientId, setSelectedPatientId] = useState('');
-  const [patientDropdownOpen, setPatientDropdownOpen] = useState(false);
-  const [patients, setPatients] = useState([]);
+  const [patientModalOpen, setPatientModalOpen] = useState(false);
+  const [patientSearch, setPatientSearch] = useState('');
+  const [localityDropdownOpen, setLocalityDropdownOpen] = useState(false);
+  const [patients, setPatients] = useState<any[]>([]);
   const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
   const [selectedRegion, setSelectedRegion] = useState('head');
   const [currentMajor, setCurrentMajor] = useState('Fever');
@@ -106,9 +109,9 @@ export default function ReportScreen() {
     setSelectedSymptoms(selectedSymptoms.filter(s => s !== symToRemove));
   };
   const [loading, setLoading] = useState(false);
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState<any>(null);
   const [pincode, setPincode] = useState('');
-  const [places, setPlaces] = useState([]);
+  const [places, setPlaces] = useState<any[]>([]);
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
 
@@ -153,6 +156,7 @@ export default function ReportScreen() {
   const [selectedState, setSelectedState] = useState('');
   const [fetchingPincode, setFetchingPincode] = useState(false);
   const router = useRouter();
+  const navigation = useNavigation();
 
   useEffect(() => {
     fetchUser();
@@ -173,7 +177,7 @@ export default function ReportScreen() {
     fetchPatients(u.village);
   };
 
-  const fetchPatients = async (pin) => {
+  const fetchPatients = async (pin: string) => {
     try {
       const res = await fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL}/api/patients?pincode=${pin}`);
       const data = await res.json();
@@ -183,7 +187,7 @@ export default function ReportScreen() {
     } catch(e){}
   };
 
-  const fetchPincodeDetails = async (pin, defaultLocality = '') => {
+  const fetchPincodeDetails = async (pin: string, defaultLocality = '') => {
     setPincode(pin);
     if (pin.length === 6) {
       setFetchingPincode(true);
@@ -215,7 +219,21 @@ export default function ReportScreen() {
 
 
   const handleLogout = async () => {
-    await AsyncStorage.removeItem('user');
+    try {
+      await AsyncStorage.removeItem('user');
+      setUser(null);
+      const parentNav = navigation.getParent();
+      if (parentNav) {
+        parentNav.reset({
+          index: 0,
+          routes: [{ name: 'index' }],
+        });
+        return;
+      }
+    } catch(e) {}
+    try {
+      router.dismissAll();
+    } catch(e) {}
     router.replace('/');
   };
 
@@ -230,20 +248,41 @@ export default function ReportScreen() {
 
     let lat = user.latitude;
     let lng = user.longitude;
-    let pin = pincode;
+    let pin = pincode || user.village;
     let locName = selectedLocality || user.village;
 
     try {
       let { status } = await Location.requestForegroundPermissionsAsync();
       if (status === 'granted') {
-        let loc = await Location.getCurrentPositionAsync({});
+        let loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
         lat = loc.coords.latitude;
         lng = loc.coords.longitude;
+
+        let reverseGeocode = await Location.reverseGeocodeAsync({
+          latitude: loc.coords.latitude,
+          longitude: loc.coords.longitude,
+        });
+
+        if (reverseGeocode && reverseGeocode.length > 0 && reverseGeocode[0].postalCode) {
+          const detectedPin = reverseGeocode[0].postalCode.trim();
+          const assignedPin = (user.village || pincode || '').trim();
+          if (assignedPin && detectedPin !== assignedPin) {
+            setLoading(false);
+            Alert.alert(
+              'Location Mismatch',
+              `You are registered to pincode ${assignedPin}. ASHA workers can only submit reports from within their assigned jurisdiction.\n\nDetected GPS Pincode: ${detectedPin}`
+            );
+            return;
+          }
+        }
+      } else {
+        setLoading(false);
+        Alert.alert('GPS Required', 'Please enable location permissions to verify your reporting jurisdiction.');
+        return;
       }
     } catch (e) {
-      console.log('Could not get live location, using registered location');
+      console.log('Live location verification warning:', e);
     }
-
 
     try {
       const response = await fetch(`${process.env.EXPO_PUBLIC_BACKEND_URL}/api/asha/report`, {
@@ -253,7 +292,7 @@ export default function ReportScreen() {
         },
         body: JSON.stringify({
           reporter_id: user.id,
-          village_id: null, // let backend resolve from name/pincode
+          village_id: null,
           village_name: locName,
           state: selectedState,
           patient_id: parseInt(selectedPatientId),
@@ -287,10 +326,17 @@ export default function ReportScreen() {
   if (!user) {
     return (
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-        <ActivityIndicator size="large" color="#3B82F6" />
+        <ActivityIndicator size="large" color="#059669" />
       </View>
     );
   }
+
+  const selectedPatient = patients.find(p => p.id?.toString() === selectedPatientId);
+  const filteredPatients = patients.filter(p => 
+    p.name?.toLowerCase().includes(patientSearch.toLowerCase()) ||
+    (p.unique_id && p.unique_id.includes(patientSearch)) ||
+    (p.abha_id && p.abha_id.includes(patientSearch))
+  );
 
   return (
     <View style={styles.mainContainer}>
@@ -298,104 +344,163 @@ export default function ReportScreen() {
       <ScrollView contentContainerStyle={styles.container}>
         <View style={styles.card}>
           <Text style={styles.title}>Submit Symptom Report</Text>
-          <Text style={styles.subtitle}>Reporting for: {user.village}</Text>
 
           <View style={styles.locationAssignmentCard}>
-            <Text style={styles.cardTitle}>Location Assignment</Text>
-            <View style={styles.locationRow}>
-              <TextInput
-                style={[styles.input, { flex: 1, marginBottom: 0, backgroundColor: 'white' }]}
-                placeholder="Enter 6-digit Pincode"
-                value={pincode}
-                onChangeText={(t) => { setPincode(t); if(t.length !== 6) setPlaces([]); }}
-                keyboardType="numeric"
-                maxLength={6}
-              />
-              <TouchableOpacity 
-                style={styles.searchBtn} 
-                onPress={() => fetchPincodeDetails(pincode)} 
-                disabled={fetchingPincode}
-              >
-                <Text style={styles.searchBtnText}>{fetchingPincode ? '...' : 'Search'}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity 
-                style={[styles.searchBtn, { marginLeft: 8, paddingHorizontal: 12 }]} 
-                onPress={fetchLocation} 
-                disabled={fetchingLocation}
-              >
-                {fetchingLocation ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.searchBtnText}>📍</Text>}
-              </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+              <Text style={styles.cardTitle}>Jurisdiction Assignment</Text>
+              <View style={styles.verifiedBadge}>
+                <Feather name="shield" size={12} color="#059669" style={{ marginRight: 4 }} />
+                <Text style={styles.verifiedBadgeText}>GPS Verified</Text>
+              </View>
+            </View>
+            
+            <View style={{ backgroundColor: '#ffffff', borderRadius: 8, padding: 12, borderWidth: 1, borderColor: '#e2e8f0', marginBottom: 10 }}>
+              <Text style={{ fontSize: 11, color: '#64748b', textTransform: 'uppercase', fontWeight: 'bold' }}>Assigned Pincode</Text>
+              <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#0f172a', marginTop: 2 }}>📍 {user.village || pincode}</Text>
             </View>
 
             {places.length > 0 && (
-              <View style={{ marginTop: 12 }}>
-                <Text style={styles.labelSmall}>Select Village/Locality</Text>
-                <View style={styles.pickerContainer}>
-                  {places.map((place, index) => (
-                    <TouchableOpacity 
-                      key={index} 
-                      style={[styles.pickerItem, selectedLocality === place.Name && styles.pickerItemSelected]}
-                      onPress={() => setSelectedLocality(place.Name)}
-                    >
-                      <Text style={selectedLocality === place.Name ? styles.pickerItemTextSelected : {}}>{place.Name}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-            )}
-            {places.length === 0 && pincode.length === 6 && (
-              <View style={{ marginTop: 12 }}>
-                 <TextInput
-                  style={[styles.input, { backgroundColor: 'white', marginBottom: 0 }]}
-                  placeholder="Manually enter Locality/Village"
-                  value={selectedLocality}
-                  onChangeText={setSelectedLocality}
-                />
+              <View>
+                <Text style={styles.labelSmall}>Select Locality/Village</Text>
+                <TouchableOpacity 
+                  style={[styles.input, { backgroundColor: 'white', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 0 }]}
+                  onPress={() => setLocalityDropdownOpen(!localityDropdownOpen)}
+                >
+                  <Text style={{ color: selectedLocality ? '#0f172a' : '#94a3b8', fontWeight: selectedLocality ? '600' : 'normal', flex: 1 }} numberOfLines={1}>
+                    {selectedLocality || 'Choose Locality/Village...'}
+                  </Text>
+                  <Feather name={localityDropdownOpen ? "chevron-up" : "chevron-down"} size={20} color="#64748b" />
+                </TouchableOpacity>
+
+                {localityDropdownOpen && (
+                  <View style={{ backgroundColor: 'white', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, marginTop: 4, maxHeight: 160, overflow: 'hidden' }}>
+                    <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                      {places.map((place, index) => (
+                        <TouchableOpacity 
+                          key={index} 
+                          style={[
+                            { padding: 12, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
+                            selectedLocality === place.Name && { backgroundColor: '#ecfdf5' }
+                          ]}
+                          onPress={() => {
+                            setSelectedLocality(place.Name);
+                            setLocalityDropdownOpen(false);
+                          }}
+                        >
+                          <Text style={{ color: selectedLocality === place.Name ? '#059669' : '#334155', fontWeight: selectedLocality === place.Name ? '600' : 'normal' }}>
+                            {place.Name}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
+                  </View>
+                )}
               </View>
             )}
           </View>
 
           <Text style={styles.label}>Select Patient</Text>
           {patients.length === 0 ? (
-             <Text style={{ color: '#64748b', fontStyle: 'italic', marginBottom: 15 }}>No patients registered in this pincode yet.</Text>
+            <View style={{ backgroundColor: '#fff', borderRadius: 8, padding: 16, borderWidth: 1, borderColor: '#e2e8f0', marginBottom: 15, alignItems: 'center' }}>
+              <Text style={{ color: '#64748b', fontStyle: 'italic', textAlign: 'center' }}>
+                No patients registered in this pincode yet.
+              </Text>
+              <Text style={{ color: '#059669', fontSize: 13, marginTop: 6, fontWeight: '500' }}>
+                Go to Records tab to register patients
+              </Text>
+            </View>
           ) : (
-            <View style={{ marginBottom: 15, zIndex: 10 }}>
-              <TouchableOpacity 
-                style={[styles.chip, { padding: 12, width: '100%', flexDirection: 'row', justifyContent: 'space-between' }]} 
-                onPress={() => setPatientDropdownOpen(!patientDropdownOpen)}
+            <View style={{ marginBottom: 16 }}>
+              <TouchableOpacity
+                style={styles.patientSelectorButton}
+                onPress={() => setPatientModalOpen(true)}
+                activeOpacity={0.7}
               >
-                <Text style={styles.chipText}>
-                  {selectedPatientId 
-                    ? (() => {
-                        const p = patients.find(pat => pat.id.toString() === selectedPatientId);
-                        return p ? `${p.name} (${p.gender}, ${p.age_group})` : 'Select Patient...';
-                      })()
-                    : 'Select Patient...'}
-                </Text>
-                <Text style={{ color: '#64748b' }}>{patientDropdownOpen ? '▲' : '▼'}</Text>
-              </TouchableOpacity>
-              {patientDropdownOpen && (
-                <View style={{ backgroundColor: 'white', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, marginTop: 4, maxHeight: 150, overflow: 'hidden' }}>
-                  <ScrollView nestedScrollEnabled>
-                    {patients.map(p => (
-                      <TouchableOpacity
-                        key={p.id}
-                        style={{ padding: 12, borderBottomWidth: 1, borderBottomColor: '#f1f5f9', backgroundColor: selectedPatientId === p.id.toString() ? '#DBEAFE' : 'white' }}
-                        onPress={() => {
-                          setSelectedPatientId(p.id.toString());
-                          setPatientDropdownOpen(false);
-                        }}
-                      >
-                        <Text style={{ color: selectedPatientId === p.id.toString() ? '#1D4ED8' : '#334155' }}>
-                          {p.name} ({p.gender}, {p.age_group})
+                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                  <View style={styles.patientAvatarIcon}>
+                    <Feather name="user" size={18} color="#059669" />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    {selectedPatient ? (
+                      <>
+                        <Text style={styles.selectedPatientNameText}>{selectedPatient.name}</Text>
+                        <Text style={styles.selectedPatientSubText}>
+                          {selectedPatient.gender} • {selectedPatient.age_group} • ID: {selectedPatient.unique_id}
                         </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
+                      </>
+                    ) : (
+                      <Text style={styles.placeholderPatientText}>Select patient from records...</Text>
+                    )}
+                  </View>
                 </View>
-              )}
+                <Feather name="chevron-down" size={20} color="#64748b" />
+              </TouchableOpacity>
             </View>
           )}
+
+          {/* Searchable Patient Picker Modal */}
+          <Modal visible={patientModalOpen} animationType="slide" presentationStyle="pageSheet">
+            <View style={styles.patientModalContainer}>
+              <View style={styles.patientModalHeader}>
+                <Text style={styles.patientModalTitle}>Select Patient</Text>
+                <TouchableOpacity onPress={() => setPatientModalOpen(false)} style={styles.closeModalBtn}>
+                  <Feather name="x" size={22} color="#0f172a" />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.patientModalSearchBar}>
+                <Feather name="search" size={18} color="#94a3b8" style={{ marginRight: 8 }} />
+                <TextInput
+                  style={{ flex: 1, fontSize: 15 }}
+                  placeholder="Search by name, ID, or ABHA..."
+                  value={patientSearch}
+                  onChangeText={setPatientSearch}
+                />
+                {patientSearch.length > 0 && (
+                  <TouchableOpacity onPress={() => setPatientSearch('')}>
+                    <Feather name="x" size={16} color="#94a3b8" />
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              <FlatList
+                data={filteredPatients}
+                keyExtractor={item => item.id.toString()}
+                renderItem={({ item }) => {
+                  const isSelected = selectedPatientId === item.id.toString();
+                  return (
+                    <TouchableOpacity
+                      style={[styles.patientPickerRow, isSelected && styles.patientPickerRowSelected]}
+                      onPress={() => {
+                        setSelectedPatientId(item.id.toString());
+                        setPatientModalOpen(false);
+                      }}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.patientPickerName, isSelected && { color: '#059669' }]}>
+                          {item.name}
+                        </Text>
+                        <Text style={styles.patientPickerDetails}>
+                          {item.gender} • {item.age_group} • ID: {item.unique_id}
+                        </Text>
+                        {item.address ? (
+                          <Text style={styles.patientPickerAddress}>📍 {item.address}</Text>
+                        ) : null}
+                      </View>
+                      {isSelected && (
+                        <Feather name="check" size={20} color="#059669" />
+                      )}
+                    </TouchableOpacity>
+                  );
+                }}
+                ListEmptyComponent={
+                  <View style={{ alignItems: 'center', marginTop: 30, padding: 20 }}>
+                    <Text style={{ color: '#64748b', fontSize: 15 }}>No matching patients found</Text>
+                  </View>
+                }
+              />
+            </View>
+          </Modal>
 
           <Text style={styles.label}>Body Region</Text>
           <View style={{ backgroundColor: '#F8FAFC', borderRadius: 16, padding: 10, marginBottom: 15, alignItems: 'center' }}>
@@ -634,6 +739,116 @@ const styles = StyleSheet.create({
   pickerItemTextSelected: {
     color: '#2563EB',
     fontWeight: '600',
+  },
+  verifiedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ecfdf5',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+  },
+  verifiedBadgeText: {
+    fontSize: 11,
+    color: '#059669',
+    fontWeight: 'bold',
+  },
+  patientSelectorButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#ffffff',
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    borderRadius: 10,
+    padding: 14,
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  patientAvatarIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#ecfdf5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectedPatientNameText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#0f172a',
+  },
+  selectedPatientSubText: {
+    fontSize: 13,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  placeholderPatientText: {
+    fontSize: 15,
+    color: '#94a3b8',
+  },
+  patientModalContainer: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+    padding: 20,
+  },
+  patientModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+    marginTop: 10,
+  },
+  patientModalTitle: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#0f172a',
+  },
+  closeModalBtn: {
+    padding: 6,
+    borderRadius: 18,
+    backgroundColor: '#f1f5f9',
+  },
+  patientModalSearchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 16,
+  },
+  patientPickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+    borderRadius: 8,
+  },
+  patientPickerRowSelected: {
+    backgroundColor: '#ecfdf5',
+  },
+  patientPickerName: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#0f172a',
+  },
+  patientPickerDetails: {
+    fontSize: 13,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  patientPickerAddress: {
+    fontSize: 12,
+    color: '#059669',
+    marginTop: 2,
+    fontWeight: '500',
   },
 });
 

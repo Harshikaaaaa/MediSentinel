@@ -2,9 +2,8 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-
 import * as Location from 'expo-location';
-
+import { Feather } from '@expo/vector-icons';
 
 export default function RegisterScreen() {
   const [role, setRole] = useState('ASHA');
@@ -13,11 +12,12 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [pincode, setPincode] = useState('');
   const [village, setVillage] = useState('');
-  const [places, setPlaces] = useState([]);
+  const [places, setPlaces] = useState<any[]>([]);
+  const [villageDropdownOpen, setVillageDropdownOpen] = useState(false);
   const [fetchingPincode, setFetchingPincode] = useState(false);
-  const [latitude, setLatitude] = useState(null);
-  const [longitude, setLongitude] = useState(null);
-  const [idProof, setIdProof] = useState(null);
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [idProof, setIdProof] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [fetchingLocation, setFetchingLocation] = useState(false);
   const router = useRouter();
@@ -53,13 +53,13 @@ export default function RegisterScreen() {
       } else {
         Alert.alert('Notice', 'Could not determine location details.');
       }
-    } catch (error) {
+    } catch (error: any) {
       Alert.alert('Error fetching location', error?.message || 'Could not fetch GPS');
     }
     setFetchingLocation(false);
   };
 
-  const fetchPincodeDetails = async (pin) => {
+  const fetchPincodeDetails = async (pin: string) => {
     setPincode(pin);
     if (pin.length === 6) {
       setFetchingPincode(true);
@@ -204,47 +204,107 @@ export default function RegisterScreen() {
         />
         <View style={styles.locationAssignmentCard}>
           <Text style={styles.cardTitle}>Location Assignment</Text>
-          <View style={styles.locationRow}>
-            <TextInput
-              style={[styles.input, { flex: 1, marginBottom: 0, backgroundColor: 'white' }]}
-              placeholder="Enter 6-digit Pincode"
-              value={pincode}
-              onChangeText={(t) => { setPincode(t); if(t.length !== 6) setPlaces([]); }}
-              keyboardType="numeric"
-              maxLength={6}
-            />
-            <TouchableOpacity 
-              style={styles.searchBtn} 
-              onPress={() => fetchPincodeDetails(pincode)} 
-              disabled={fetchingPincode}
-            >
-              <Text style={styles.searchBtnText}>{fetchingPincode ? '...' : 'Search'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              style={[styles.searchBtn, { marginLeft: 8, paddingHorizontal: 12 }]} 
-              onPress={fetchLocation} 
-              disabled={fetchingLocation}
-            >
-              {fetchingLocation ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.searchBtnText}>📍</Text>}
-            </TouchableOpacity>
-          </View>
+          <Text style={styles.locationHelpText}>
+            {role === 'ASHA' 
+              ? 'ASHA Workers are strictly bound to their physical location. Tap the GPS button to detect your assigned pincode.' 
+              : 'Enter pincode or use GPS to assign your district/locality.'}
+          </Text>
 
-          {places.length > 0 && (
-            <View style={{ marginTop: 12 }}>
-              <Text style={styles.labelSmall}>Select Village/Locality</Text>
-              <View style={styles.pickerContainer}>
-                {places.map((place, index) => (
-                  <TouchableOpacity 
-                    key={index} 
-                    style={[styles.pickerItem, village === place.Name && styles.pickerItemSelected]}
-                    onPress={() => setVillage(place.Name)}
-                  >
-                    <Text style={village === place.Name ? styles.pickerItemTextSelected : {}}>{place.Name}</Text>
-                  </TouchableOpacity>
-                ))}
+          {role === 'ASHA' ? (
+            <View style={{ marginTop: 8 }}>
+              <View style={styles.locationRow}>
+                <View style={[styles.input, { flex: 1, marginBottom: 0, backgroundColor: '#f1f5f9', justifyContent: 'center' }]}>
+                  <Text style={{ fontSize: 15, color: pincode ? '#0f172a' : '#94a3b8', fontWeight: pincode ? '600' : 'normal' }}>
+                    {pincode ? `📍 Pincode: ${pincode}` : 'Auto-detect via GPS only'}
+                  </Text>
+                </View>
+                <TouchableOpacity 
+                  style={[styles.searchBtn, { backgroundColor: '#059669', borderColor: '#059669', paddingHorizontal: 16 }]} 
+                  onPress={fetchLocation} 
+                  disabled={fetchingLocation}
+                >
+                  {fetchingLocation ? (
+                    <ActivityIndicator color="#fff" size="small" />
+                  ) : (
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <Feather name="map-pin" size={16} color="white" style={{ marginRight: 6 }} />
+                      <Text style={{ color: 'white', fontWeight: 'bold' }}>Detect GPS</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
               </View>
+              {pincode ? (
+                <Text style={{ color: '#059669', fontSize: 12, marginTop: 4, fontWeight: '500' }}>
+                  ✓ GPS Verified: Lat {latitude?.toFixed(4)}, Long {longitude?.toFixed(4)}
+                </Text>
+              ) : null}
+            </View>
+          ) : (
+            <View style={[styles.locationRow, { marginTop: 8 }]}>
+              <TextInput
+                style={[styles.input, { flex: 1, marginBottom: 0, backgroundColor: 'white' }]}
+                placeholder="Enter 6-digit Pincode"
+                value={pincode}
+                onChangeText={(t) => { setPincode(t); if(t.length !== 6) setPlaces([]); }}
+                keyboardType="numeric"
+                maxLength={6}
+              />
+              <TouchableOpacity 
+                style={styles.searchBtn} 
+                onPress={() => fetchPincodeDetails(pincode)} 
+                disabled={fetchingPincode}
+              >
+                <Text style={styles.searchBtnText}>{fetchingPincode ? '...' : 'Search'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={[styles.searchBtn, { marginLeft: 8, paddingHorizontal: 12 }]} 
+                onPress={fetchLocation} 
+                disabled={fetchingLocation}
+              >
+                {fetchingLocation ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.searchBtnText}>📍</Text>}
+              </TouchableOpacity>
             </View>
           )}
+
+          {places.length > 0 && (
+            <View style={{ marginTop: 14 }}>
+              <Text style={styles.labelSmall}>Select Village/Locality ({places.length} available)</Text>
+              <TouchableOpacity 
+                style={[styles.input, { backgroundColor: 'white', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 0 }]}
+                onPress={() => setVillageDropdownOpen(!villageDropdownOpen)}
+              >
+                <Text style={{ color: village ? '#0f172a' : '#94a3b8', fontWeight: village ? '600' : 'normal', flex: 1 }} numberOfLines={1}>
+                  {village || 'Select Village/Locality from list...'}
+                </Text>
+                <Feather name={villageDropdownOpen ? "chevron-up" : "chevron-down"} size={20} color="#64748b" />
+              </TouchableOpacity>
+
+              {villageDropdownOpen && (
+                <View style={{ backgroundColor: 'white', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, marginTop: 4, maxHeight: 180, overflow: 'hidden' }}>
+                  <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                    {places.map((place, index) => (
+                      <TouchableOpacity 
+                        key={index} 
+                        style={[
+                          { padding: 12, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
+                          village === place.Name && { backgroundColor: '#ecfdf5' }
+                        ]}
+                        onPress={() => {
+                          setVillage(place.Name);
+                          setVillageDropdownOpen(false);
+                        }}
+                      >
+                        <Text style={{ color: village === place.Name ? '#059669' : '#334155', fontWeight: village === place.Name ? '600' : 'normal' }}>
+                          {place.Name}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+              )}
+            </View>
+          )}
+
           {places.length === 0 && pincode.length === 6 && (
             <View style={{ marginTop: 12 }}>
                <TextInput
@@ -430,7 +490,13 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
     color: '#1F2937',
-    marginBottom: 12,
+    marginBottom: 6,
+  },
+  locationHelpText: {
+    fontSize: 13,
+    color: '#64748b',
+    marginBottom: 10,
+    lineHeight: 18,
   },
   searchBtn: {
     backgroundColor: '#E5E7EB',
